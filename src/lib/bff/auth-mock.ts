@@ -141,161 +141,126 @@ async function parseJson<T>(request: Request): Promise<T | null> {
   }
 }
 
-export async function handleAuthMock(params: {
-  request: Request;
-  route: { path: AllowedAuthPath; method: AllowedMethod };
-  requestId: string;
-}): Promise<Response> {
-  const { request, route, requestId } = params;
-  const instance = `/api/v1${route.path}`;
-
-  if (route.path === "/auth/login") {
-    const body = await parseJson<Partial<LoginRequest>>(request);
-    if (!body?.documentNumber || !body.password) {
-      return problemJsonResponse(
-        createProblem({
-          status: 400,
-          code: "VALIDATION_ERROR",
-          title: "Solicitud inválida",
-          detail: "Debes enviar documentNumber y password.",
-          instance,
-          requestId,
-        }),
-      );
-    }
-
-    const demo = DEMO_USERS[body.documentNumber];
-    const expectedPassword = getDemoPassword(body.documentNumber);
-    if (!demo || !expectedPassword || expectedPassword !== body.password) {
-      return problemJsonResponse(
-        createProblem({
-          status: 401,
-          code: "INVALID_CREDENTIALS",
-          title: "Credenciales inválidas",
-          detail: "Documento o contraseña incorrectos.",
-          instance,
-          requestId,
-        }),
-      );
-    }
-
-    const sessionId = `sess_${crypto.randomUUID()}`;
-    const csrfToken = `csrf_${crypto.randomUUID()}`;
-    sessions.set(sessionId, {
-      user: demo.user,
-      memberships: demo.memberships,
-      requiresPasswordChange: demo.requiresPasswordChange,
-      csrfToken,
-      password: expectedPassword,
-    });
-
-    const payload: LoginResponse = {
-      user: demo.user,
-      memberships: demo.memberships,
-      requiresPasswordChange: demo.requiresPasswordChange,
-      csrfToken,
-    };
-
-    return jsonNoStore(payload, 200, requestId, [
-      [
-        "Set-Cookie",
-        `${SESSION_COOKIE}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; SameSite=Lax`,
-      ],
-      [
-        "Set-Cookie",
-        `${CSRF_COOKIE}=${encodeURIComponent(csrfToken)}; Path=/; SameSite=Lax`,
-      ],
-    ]);
+async function handleMockLogin(
+  request: Request,
+  instance: string,
+  requestId: string,
+): Promise<Response> {
+  const body = await parseJson<Partial<LoginRequest>>(request);
+  if (!body?.documentNumber || !body.password) {
+    return problemJsonResponse(
+      createProblem({
+        status: 400,
+        code: "VALIDATION_ERROR",
+        title: "Solicitud inválida",
+        detail: "Debes enviar documentNumber y password.",
+        instance,
+        requestId,
+      }),
+    );
   }
 
-  const sessionId = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
-  const session = sessionId ? sessions.get(sessionId) : undefined;
-
-  if (!sessionId || !session) {
+  const demo = DEMO_USERS[body.documentNumber];
+  const expectedPassword = getDemoPassword(body.documentNumber);
+  if (!demo || !expectedPassword || expectedPassword !== body.password) {
     return problemJsonResponse(
       createProblem({
         status: 401,
-        code: "SESSION_EXPIRED",
-        title: "Sesión no válida o expirada",
-        detail: "Debes iniciar sesión para continuar.",
+        code: "INVALID_CREDENTIALS",
+        title: "Credenciales inválidas",
+        detail: "Documento o contraseña incorrectos.",
         instance,
         requestId,
       }),
     );
   }
 
-  if (route.path === "/auth/session") {
-    const payload: SessionResponse = {
-      user: session.user,
-      memberships: session.memberships,
-      requiresPasswordChange: session.requiresPasswordChange,
-      csrfToken: session.csrfToken,
-    };
-    return jsonNoStore(payload, 200, requestId);
-  }
+  const sessionId = `sess_${crypto.randomUUID()}`;
+  const csrfToken = `csrf_${crypto.randomUUID()}`;
+  sessions.set(sessionId, {
+    user: demo.user,
+    memberships: demo.memberships,
+    requiresPasswordChange: demo.requiresPasswordChange,
+    csrfToken,
+    password: expectedPassword,
+  });
 
-  const csrfHeader = request.headers.get("x-csrf-token");
-  if (!csrfHeader || csrfHeader !== session.csrfToken) {
+  const payload: LoginResponse = {
+    user: demo.user,
+    memberships: demo.memberships,
+    requiresPasswordChange: demo.requiresPasswordChange,
+    csrfToken,
+  };
+
+  return jsonNoStore(payload, 200, requestId, [
+    [
+      "Set-Cookie",
+      `${SESSION_COOKIE}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; SameSite=Lax`,
+    ],
+    [
+      "Set-Cookie",
+      `${CSRF_COOKIE}=${encodeURIComponent(csrfToken)}; Path=/; SameSite=Lax`,
+    ],
+  ]);
+}
+
+function handleMockSession(session: MockSession, requestId: string): Response {
+  const payload: SessionResponse = {
+    user: session.user,
+    memberships: session.memberships,
+    requiresPasswordChange: session.requiresPasswordChange,
+    csrfToken: session.csrfToken,
+  };
+  return jsonNoStore(payload, 200, requestId);
+}
+
+function handleMockLogout(sessionId: string, requestId: string): Response {
+  sessions.delete(sessionId);
+  return emptyNoStore(204, requestId, [
+    ["Set-Cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`],
+    ["Set-Cookie", `${CSRF_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`],
+  ]);
+}
+
+async function handleMockLogoutAll(
+  request: Request,
+  session: MockSession,
+  instance: string,
+  requestId: string,
+): Promise<Response> {
+  const body = await parseJson<Partial<LogoutAllRequest>>(request);
+  if (!body?.password || body.password !== session.password) {
     return problemJsonResponse(
       createProblem({
         status: 403,
-        code: "CSRF_VALIDATION_FAILED",
-        title: "Validación CSRF fallida",
-        detail: "Token CSRF ausente o inválido.",
+        code: "INVALID_CREDENTIALS",
+        title: "Contraseña incorrecta",
+        detail: "No se pudo confirmar la contraseña actual.",
         instance,
         requestId,
       }),
     );
   }
 
-  if (route.path === "/auth/logout") {
-    sessions.delete(sessionId);
-    return emptyNoStore(204, requestId, [
-      ["Set-Cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`],
-      ["Set-Cookie", `${CSRF_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`],
-    ]);
-  }
-
-  if (session.requiresPasswordChange && route.path !== "/auth/change-password") {
-    return problemJsonResponse(
-      createProblem({
-        status: 403,
-        code: "PASSWORD_CHANGE_REQUIRED",
-        title: "Cambio de contraseña obligatorio",
-        detail: "Debes actualizar tu contraseña temporal antes de continuar.",
-        instance,
-        requestId,
-      }),
-    );
-  }
-
-  if (route.path === "/auth/logout-all") {
-    const body = await parseJson<Partial<LogoutAllRequest>>(request);
-    if (!body?.password || body.password !== session.password) {
-      return problemJsonResponse(
-        createProblem({
-          status: 403,
-          code: "INVALID_CREDENTIALS",
-          title: "Contraseña incorrecta",
-          detail: "No se pudo confirmar la contraseña actual.",
-          instance,
-          requestId,
-        }),
-      );
+  for (const [key, item] of sessions.entries()) {
+    if (item.user.id === session.user.id) {
+      sessions.delete(key);
     }
-
-    for (const [key, item] of sessions.entries()) {
-      if (item.user.id === session.user.id) {
-        sessions.delete(key);
-      }
-    }
-
-    return emptyNoStore(204, requestId, [
-      ["Set-Cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`],
-      ["Set-Cookie", `${CSRF_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`],
-    ]);
   }
 
+  return emptyNoStore(204, requestId, [
+    ["Set-Cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`],
+    ["Set-Cookie", `${CSRF_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`],
+  ]);
+}
+
+async function handleMockChangePassword(
+  request: Request,
+  session: MockSession,
+  sessionId: string,
+  instance: string,
+  requestId: string,
+): Promise<Response> {
   const body = await parseJson<Partial<ChangePasswordRequest>>(request);
   if (
     !body?.currentPassword ||
@@ -364,4 +329,80 @@ export async function handleAuthMock(params: {
     }
   }
   return emptyNoStore(204, requestId);
+}
+
+export async function handleAuthMock(params: {
+  request: Request;
+  route: { path: AllowedAuthPath; method: AllowedMethod };
+  requestId: string;
+}): Promise<Response> {
+  const { request, route, requestId } = params;
+  const instance = `/api/v1${route.path}`;
+
+  if (route.path === "/auth/login") {
+    return handleMockLogin(request, instance, requestId);
+  }
+
+  const sessionId = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+  const session = sessionId ? sessions.get(sessionId) : undefined;
+
+  if (!sessionId || !session) {
+    return problemJsonResponse(
+      createProblem({
+        status: 401,
+        code: "SESSION_EXPIRED",
+        title: "Sesión no válida o expirada",
+        detail: "Debes iniciar sesión para continuar.",
+        instance,
+        requestId,
+      }),
+    );
+  }
+
+  if (route.path === "/auth/session") {
+    return handleMockSession(session, requestId);
+  }
+
+  const csrfHeader = request.headers.get("x-csrf-token");
+  if (!csrfHeader || csrfHeader !== session.csrfToken) {
+    return problemJsonResponse(
+      createProblem({
+        status: 403,
+        code: "CSRF_VALIDATION_FAILED",
+        title: "Validación CSRF fallida",
+        detail: "Token CSRF ausente o inválido.",
+        instance,
+        requestId,
+      }),
+    );
+  }
+
+  if (route.path === "/auth/logout") {
+    return handleMockLogout(sessionId, requestId);
+  }
+
+  if (session.requiresPasswordChange && route.path !== "/auth/change-password") {
+    return problemJsonResponse(
+      createProblem({
+        status: 403,
+        code: "PASSWORD_CHANGE_REQUIRED",
+        title: "Cambio de contraseña obligatorio",
+        detail: "Debes actualizar tu contraseña temporal antes de continuar.",
+        instance,
+        requestId,
+      }),
+    );
+  }
+
+  if (route.path === "/auth/logout-all") {
+    return handleMockLogoutAll(request, session, instance, requestId);
+  }
+
+  return handleMockChangePassword(
+    request,
+    session,
+    sessionId,
+    instance,
+    requestId,
+  );
 }

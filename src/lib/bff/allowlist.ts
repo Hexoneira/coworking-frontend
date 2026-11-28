@@ -54,7 +54,7 @@ export function matchAllowedAuthRoute(
 
   const normalizedPath = `/${decodedSegments.join("/")}`;
 
-  if (!Object.prototype.hasOwnProperty.call(AUTH_ALLOWLIST, normalizedPath)) {
+  if (!Object.hasOwn(AUTH_ALLOWLIST, normalizedPath)) {
     return { ok: false, reason: "NOT_FOUND" };
   }
 

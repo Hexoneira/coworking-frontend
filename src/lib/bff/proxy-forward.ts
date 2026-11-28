@@ -47,6 +47,22 @@ function getConnectionHeaderTokens(headers: Headers): Set<string> {
   );
 }
 
+function buildUpstreamHeaders(request: Request, requestId: string): Headers {
+  const connectionTokens = getConnectionHeaderTokens(request.headers);
+  const upstreamHeaders = new Headers();
+
+  for (const headerName of SAFE_FORWARD_REQUEST_HEADERS) {
+    if (connectionTokens.has(headerName)) continue;
+    const value = request.headers.get(headerName);
+    if (value !== null && value !== "") {
+      upstreamHeaders.set(headerName, value);
+    }
+  }
+
+  upstreamHeaders.set("X-Request-Id", requestId);
+  return upstreamHeaders;
+}
+
 export async function forwardAuthToUpstream(params: {
   request: Request;
   route: { path: AllowedAuthPath; method: AllowedMethod };
@@ -74,18 +90,7 @@ export async function forwardAuthToUpstream(params: {
     );
   }
 
-  const connectionTokens = getConnectionHeaderTokens(request.headers);
-  const upstreamHeaders = new Headers();
-
-  for (const headerName of SAFE_FORWARD_REQUEST_HEADERS) {
-    if (connectionTokens.has(headerName)) continue;
-    const value = request.headers.get(headerName);
-    if (value !== null && value !== "") {
-      upstreamHeaders.set(headerName, value);
-    }
-  }
-
-  upstreamHeaders.set("X-Request-Id", requestId);
+  const upstreamHeaders = buildUpstreamHeaders(request, requestId);
 
   let body: ArrayBuffer | undefined;
   if (route.method === "POST") {

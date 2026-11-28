@@ -58,7 +58,10 @@ export function getRuntimeApiConfig(
     );
   }
 
-  const normalizedPath = parsed.pathname.replace(/\/+$/, "");
+  let normalizedPath = parsed.pathname;
+  while (normalizedPath.endsWith("/")) {
+    normalizedPath = normalizedPath.slice(0, -1);
+  }
 
   return {
     mode: "proxy",

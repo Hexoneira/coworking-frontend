@@ -370,7 +370,7 @@ describe("handleAuthBffRequest", () => {
     expect(loginRes.headers.get("Cache-Control")).toBe("no-store");
     const loginJson = (await loginRes.json()) as { csrfToken: string };
     const cookies = loginRes.headers.getSetCookie();
-    expect(cookies.length).toBe(2);
+    expect(cookies).toHaveLength(2);
 
     const cookieHeader = cookies.map((c) => c.split(";")[0]).join("; ");
 

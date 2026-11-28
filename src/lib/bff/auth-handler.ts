@@ -23,7 +23,8 @@ export async function handleAuthBffRequest(
 ): Promise<Response> {
   const env = deps.env ?? process.env;
   const requestId = resolveRequestId(request);
-  const rawInstance = `/api/v1${pathSegments && pathSegments.length > 0 ? `/${pathSegments.join("/")}` : ""}`;
+  const rawPath = pathSegments?.length ? `/${pathSegments.join("/")}` : "";
+  const rawInstance = `/api/v1${rawPath}`;
 
   const routeMatch = matchAllowedAuthRoute(pathSegments, request.method);
   if (!routeMatch.ok) {
