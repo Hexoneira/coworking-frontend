@@ -58,16 +58,29 @@ Abre [http://localhost:3000](http://localhost:3000) en el navegador.
 ```bash
 corepack pnpm dev
 corepack pnpm lint
+corepack pnpm exec next typegen
 corepack pnpm exec tsc --noEmit
+corepack pnpm test
 corepack pnpm build
 corepack pnpm start
 ```
+
+## Contrato OpenAPI
+
+Los tipos HTTP se generan desde `../coworking-docs/openapi/openapi.yaml` y quedan versionados en `src/lib/api/schema.d.ts`. Para regenerarlos después de un cambio acordado del contrato:
+
+```bash
+corepack pnpm gen:api
+```
+
+CI no necesita la carpeta hermana de documentación. El cliente HTTP usa cookies same-origin, `cache: "no-store"`, CSRF, idempotencia en memoria y errores `application/problem+json`.
 
 ## Estructura
 
 - `src/app/`: rutas, layout y tokens globales de la aplicación.
 - `src/components/ui/`: primitivas de botones, campos y tarjetas.
 - `src/components/shared/`: estados compartidos, badges y selector de tema.
+- `src/lib/api/`: esquema generado, cliente HTTP, idempotencia y errores.
 - `public/brand/`: logotipos y favicon oficiales del manual de marca.
 - `docs/adr/`: decisiones de arquitectura.
 - `docs/assets/`: recursos usados por la documentación.
@@ -91,8 +104,9 @@ El contrato funcional de backend se mantiene fuera de este repositorio, en `../c
 
 - Base visual con tokens La Planta Común, fuentes autoalojadas y modo claro/oscuro.
 - Primitivas accesibles y estados compartidos de carga, vacío, error y éxito.
-- CI inicial para instalación, lint, typegen, typecheck y build.
-- Sin módulos de negocio, integración HTTP, Docker ni despliegue configurado.
+- Cliente OpenAPI tipado con pruebas unitarias de transporte y errores.
+- CI para instalación, lint, typegen, typecheck, pruebas unitarias y build.
+- Sin módulos de negocio, Route Handlers BFF, Docker ni despliegue configurado.
 
 ## Autor
 
