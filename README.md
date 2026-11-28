@@ -75,12 +75,23 @@ corepack pnpm gen:api
 
 CI no necesita la carpeta hermana de documentación. El cliente HTTP usa cookies same-origin, `cache: "no-store"`, CSRF, idempotencia en memoria y errores `application/problem+json`.
 
+## Variables de entorno (BFF)
+
+Configura `.env.local` tomando como base [`.env.example`](.env.example):
+
+- `API_MODE`: `mock` (solo desarrollo o pruebas) o `proxy` (obligatorio en producción). No existe fallback automático a mocks.
+- `COWORKING_API_URL`: URL base de `coworking-api` (por ejemplo `http://localhost:8000`). Es obligatoria en runtime cuando `API_MODE=proxy`, pero **no** se requiere durante `next build`.
+- `MOCK_MEMBER_PASSWORD` y `MOCK_ADMIN_PASSWORD`: credenciales ficticias exclusivas del mock local. No se usan en producción ni sustituyen cuentas reales.
+
+> **Integración real pendiente:** `coworking-api` aún no está disponible, por lo que el BFF de autenticación está validado con pruebas unitarias sobre `fetch` simulado y modo `mock` acotado; la verificación contra FastAPI + PostgreSQL se ejecutará en cuanto el servicio esté operativo.
+
 ## Estructura
 
-- `src/app/`: rutas, layout y tokens globales de la aplicación.
+- `src/app/`: rutas, layout, Route Handler BFF (`/api/v1/[[...path]]`) y tokens globales.
 - `src/components/ui/`: primitivas de botones, campos y tarjetas.
 - `src/components/shared/`: estados compartidos, badges y selector de tema.
 - `src/lib/api/`: esquema generado, cliente HTTP, idempotencia y errores.
+- `src/lib/bff/`: configuración en runtime, allowlist, proxy de autenticación y mocks dinámicos de dev/test.
 - `public/brand/`: logotipos y favicon oficiales del manual de marca.
 - `docs/adr/`: decisiones de arquitectura.
 - `docs/assets/`: recursos usados por la documentación.
@@ -105,8 +116,9 @@ El contrato funcional de backend se mantiene fuera de este repositorio, en `../c
 - Base visual con tokens La Planta Común, fuentes autoalojadas y modo claro/oscuro.
 - Primitivas accesibles y estados compartidos de carga, vacío, error y éxito.
 - Cliente OpenAPI tipado con pruebas unitarias de transporte y errores.
+- BFF de autenticación bajo `/api/v1/auth/*` con allowlist, validación de configuración en runtime y mocks dinámicos solo para desarrollo/test.
 - CI para instalación, lint, typegen, typecheck, pruebas unitarias y build.
-- Sin módulos de negocio, Route Handlers BFF, Docker ni despliegue configurado.
+- Sin pantallas de login, navegación protegida, `proxy.ts`, Docker ni despliegue configurado.
 
 ## Autor
 
