@@ -81,6 +81,7 @@ Configura `.env.local` tomando como base [`.env.example`](.env.example):
 
 - `API_MODE`: `mock` (solo desarrollo o pruebas) o `proxy` (obligatorio en producción). No existe fallback automático a mocks.
 - `COWORKING_API_URL`: URL base de `coworking-api` (por ejemplo `http://localhost:8000`). Es obligatoria en runtime cuando `API_MODE=proxy`, pero **no** se requiere durante `next build`.
+- `MOCK_MEMBER_PASSWORD` y `MOCK_ADMIN_PASSWORD`: credenciales ficticias exclusivas del mock local. No se usan en producción ni sustituyen cuentas reales.
 
 > **Integración real pendiente:** `coworking-api` aún no está disponible, por lo que el BFF de autenticación está validado con pruebas unitarias sobre `fetch` simulado y modo `mock` acotado; la verificación contra FastAPI + PostgreSQL se ejecutará en cuanto el servicio esté operativo.
 

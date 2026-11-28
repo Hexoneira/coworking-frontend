@@ -22,14 +22,12 @@ interface MockSession {
 const DEMO_USERS: Record<
   string,
   {
-    password: string;
     requiresPasswordChange: boolean;
     user: SessionResponse["user"];
     memberships: SessionResponse["memberships"];
   }
 > = {
   "20232020172": {
-    password: "clave-temporal-segura",
     requiresPasswordChange: false,
     user: {
       id: "U001",
@@ -52,7 +50,6 @@ const DEMO_USERS: Record<
     ],
   },
   "1000000001": {
-    password: "temporal-admin-2026",
     requiresPasswordChange: true,
     user: {
       id: "U002",
@@ -75,6 +72,16 @@ const DEMO_USERS: Record<
     ],
   },
 };
+
+function getDemoPassword(documentNumber: string): string | undefined {
+  if (documentNumber === "20232020172") {
+    return process.env.MOCK_MEMBER_PASSWORD;
+  }
+  if (documentNumber === "1000000001") {
+    return process.env.MOCK_ADMIN_PASSWORD;
+  }
+  return undefined;
+}
 
 const sessions = new Map<string, MockSession>();
 
@@ -158,7 +165,8 @@ export async function handleAuthMock(params: {
     }
 
     const demo = DEMO_USERS[body.documentNumber];
-    if (!demo || demo.password !== body.password) {
+    const expectedPassword = getDemoPassword(body.documentNumber);
+    if (!demo || !expectedPassword || expectedPassword !== body.password) {
       return problemJsonResponse(
         createProblem({
           status: 401,
@@ -178,7 +186,7 @@ export async function handleAuthMock(params: {
       memberships: demo.memberships,
       requiresPasswordChange: demo.requiresPasswordChange,
       csrfToken,
-      password: demo.password,
+      password: expectedPassword,
     });
 
     const payload: LoginResponse = {

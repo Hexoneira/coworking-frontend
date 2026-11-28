@@ -1,9 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleAuthBffRequest } from "./auth-handler";
 import { resetAuthMockSessions } from "./auth-mock";
 
+beforeEach(() => {
+  process.env.MOCK_MEMBER_PASSWORD = "clave-temporal-segura";
+  process.env.MOCK_ADMIN_PASSWORD = "temporal-admin-2026";
+});
+
 afterEach(() => {
   resetAuthMockSessions();
+  delete process.env.MOCK_MEMBER_PASSWORD;
+  delete process.env.MOCK_ADMIN_PASSWORD;
 });
 
 const PROXY_ENV = {
