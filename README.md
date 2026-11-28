@@ -85,6 +85,12 @@ Configura `.env.local` tomando como base [`.env.example`](.env.example):
 
 > **Integración real pendiente:** `coworking-api` aún no está disponible, por lo que el BFF de autenticación está validado con pruebas unitarias sobre `fetch` simulado y modo `mock` acotado; la verificación contra FastAPI + PostgreSQL se ejecutará en cuanto el servicio esté operativo.
 
+## Autenticación: base técnica
+
+`src/features/auth/` contiene esquemas Zod, servicios, hooks de formulario, errores y navegación segura. `src/proxy.ts` actúa únicamente como primera barrera por presencia de cookie; no demuestra que la sesión sea válida ni reemplaza la autorización de FastAPI.
+
+La presentación visual y la integración final del formulario se entregan en un corte posterior. No se ha creado todavía la página de login.
+
 ## Estructura
 
 - `src/app/`: rutas, layout, Route Handler BFF (`/api/v1/[[...path]]`) y tokens globales.
@@ -92,6 +98,8 @@ Configura `.env.local` tomando como base [`.env.example`](.env.example):
 - `src/components/shared/`: estados compartidos, badges y selector de tema.
 - `src/lib/api/`: esquema generado, cliente HTTP, idempotencia y errores.
 - `src/lib/bff/`: configuración en runtime, allowlist, proxy de autenticación y mocks dinámicos de dev/test.
+- `src/features/auth/`: esquemas, servicios, hooks y navegación de autenticación.
+- `src/proxy.ts`: primera barrera de navegación por presencia de cookie.
 - `public/brand/`: logotipos y favicon oficiales del manual de marca.
 - `docs/adr/`: decisiones de arquitectura.
 - `docs/assets/`: recursos usados por la documentación.
@@ -117,8 +125,9 @@ El contrato funcional de backend se mantiene fuera de este repositorio, en `../c
 - Primitivas accesibles y estados compartidos de carga, vacío, error y éxito.
 - Cliente OpenAPI tipado con pruebas unitarias de transporte y errores.
 - BFF de autenticación bajo `/api/v1/auth/*` con allowlist, validación de configuración en runtime y mocks dinámicos solo para desarrollo/test.
-- CI para instalación, lint, typegen, typecheck, pruebas unitarias y build.
-- Sin pantallas de login, navegación protegida, `proxy.ts`, Docker ni despliegue configurado.
+- Base headless de autenticación con 36 pruebas unitarias y barrera inicial `proxy.ts`.
+- CI para instalación, peers, lint, typegen, typecheck, pruebas unitarias y build.
+- Sin interfaz de login, integración visual, Docker ni despliegue configurado.
 
 ## Autor
 
