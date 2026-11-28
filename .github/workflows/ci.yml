@@ -40,5 +40,8 @@ jobs:
       - name: Typecheck
         run: pnpm exec tsc --noEmit
 
+      - name: Pruebas unitarias
+        run: pnpm test
+
       - name: Build de producción (sin backend)
         run: pnpm build
