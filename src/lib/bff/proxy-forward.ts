@@ -1,4 +1,4 @@
-import type { AllowedAuthPath, AllowedMethod } from "./allowlist";
+import { resolveRoutePath, type AllowedAuthPath, type AllowedMethod, type RouteParams } from "./allowlist";
 import type { RuntimeApiConfig } from "./config";
 import { createProblem, problemJsonResponse } from "./problem-response";
 
@@ -65,7 +65,7 @@ function buildUpstreamHeaders(request: Request, requestId: string): Headers {
 
 export async function forwardAuthToUpstream(params: {
   request: Request;
-  route: { path: AllowedAuthPath; method: AllowedMethod };
+  route: { path: AllowedAuthPath; method: AllowedMethod; params: RouteParams };
   config: Extract<RuntimeApiConfig, { mode: "proxy" }>;
   requestId: string;
   fetchImpl?: typeof fetch;
@@ -74,7 +74,7 @@ export async function forwardAuthToUpstream(params: {
   const fetchFn = params.fetchImpl ?? globalThis.fetch;
 
   const targetUrl = new URL(
-    `${config.upstreamBasePath}/api/v1${route.path}`,
+    `${config.upstreamBasePath}/api/v1${resolveRoutePath(route)}`,
     config.upstreamOrigin,
   );
   if (targetUrl.origin !== config.upstreamOrigin) {

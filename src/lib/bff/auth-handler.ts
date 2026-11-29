@@ -105,17 +105,30 @@ export async function handleAuthBffRequest(
       );
     }
 
+    if (routeMatch.path.startsWith("/users") || routeMatch.path.startsWith("/groups")) {
+      const { handleGroupMock } = await import("./group-mock");
+      return handleGroupMock({
+        request,
+        route: {
+          path: routeMatch.path,
+          method: routeMatch.method,
+          params: routeMatch.params,
+        },
+        requestId,
+      });
+    }
+
     const { handleAuthMock } = await import("./auth-mock");
     return handleAuthMock({
       request,
-      route: { path: routeMatch.path, method: routeMatch.method },
+      route: { path: routeMatch.path, method: routeMatch.method, params: routeMatch.params },
       requestId,
     });
   }
 
   return forwardAuthToUpstream({
     request,
-    route: { path: routeMatch.path, method: routeMatch.method },
+    route: { path: routeMatch.path, method: routeMatch.method, params: routeMatch.params },
     config,
     requestId,
     fetchImpl: deps.fetchImpl,

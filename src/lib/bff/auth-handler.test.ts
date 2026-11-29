@@ -5,12 +5,14 @@ import { resetAuthMockSessions } from "./auth-mock";
 beforeEach(() => {
   process.env.MOCK_MEMBER_PASSWORD = "clave-temporal-segura";
   process.env.MOCK_ADMIN_PASSWORD = "temporal-admin-2026";
+  process.env.MOCK_GROUP_ADMIN_PASSWORD = "grupo-admin-2026";
 });
 
 afterEach(() => {
   resetAuthMockSessions();
   delete process.env.MOCK_MEMBER_PASSWORD;
   delete process.env.MOCK_ADMIN_PASSWORD;
+  delete process.env.MOCK_GROUP_ADMIN_PASSWORD;
 });
 
 const PROXY_ENV = {
@@ -38,11 +40,10 @@ describe("handleAuthBffRequest", () => {
     const disallowed = [
       undefined,
       [],
-      ["users"],
-      ["users", "me"],
+      ["admin"],
+      ["auth", "register"],
       ["loans"],
       ["guest-pass"],
-      ["auth", "register"],
       ["auth", "login", "extra"],
     ];
 
