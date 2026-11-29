@@ -43,7 +43,7 @@ export function Input({
     <div className="flex flex-col gap-1.5">
       <label
         htmlFor={inputId}
-        className="text-sm font-medium text-cud-text"
+        className="text-base font-medium text-cud-text"
       >
         {label}
       </label>
@@ -63,12 +63,12 @@ export function Input({
         ) : null}
       </div>
       {helperText ? (
-        <p id={helperId} className="text-xs text-cud-text-muted">
+        <p id={helperId} className="text-sm leading-5 text-cud-text-muted">
           {helperText}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-cud-danger">
+        <p id={errorId} className="text-sm font-medium text-cud-danger">
           {error}
         </p>
       ) : null}

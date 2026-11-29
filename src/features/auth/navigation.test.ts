@@ -28,11 +28,11 @@ describe("PASSWORD_CHANGE_PATH", () => {
 });
 
 describe("resolveProxyRedirect", () => {
-  it("permite rutas públicas y evita bucles en login", () => {
+  it("permite rutas públicas incluso cuando hay una cookie de sesión", () => {
     expect(resolveProxyRedirect("/", false)).toBeNull();
     expect(resolveProxyRedirect("/pase/invitado", false)).toBeNull();
     expect(resolveProxyRedirect("/login", false)).toBeNull();
-    expect(resolveProxyRedirect("/login", true)).toBe("/");
+    expect(resolveProxyRedirect("/login", true)).toBeNull();
   });
 
   it("redirige una ruta privada sin cookie conservando su destino", () => {

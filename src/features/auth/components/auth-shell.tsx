@@ -1,80 +1,54 @@
 import Image from "next/image";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { BrandPanel } from "./brand-panel";
-import { ModuleStrip } from "./module-strip";
 
 export function AuthShell({
   variant,
   children,
 }: Readonly<{
   variant: "login" | "change";
-  children: ReactNode;
+  children?: ReactNode;
 }>) {
   return (
-    <div className="flex min-h-dvh flex-col bg-cud-bg text-cud-text">
-      <header className="flex items-center border-b border-cud-border bg-cud-surface px-4 py-3 md:hidden">
-        <Image
-          src="/brand/logo-horizontal.svg"
-          alt="Coworking-UD — Sistema de espacios y recursos compartidos"
-          width={180}
-          height={40}
-          priority
-        />
-      </header>
-      <div
-        className="relative flex flex-1 flex-col md:grid md:grid-cols-12"
-        style={{ "--access-y": "154px" } as CSSProperties}
-      >
-        <BrandPanel variant={variant} />
-        <ModuleStrip />
-        <main className="relative flex flex-1 flex-col px-4 py-8 sm:px-8 md:col-span-6 lg:col-span-7 lg:px-16">
-          <div className="absolute right-4 top-4 hidden md:block">
+    <div className="min-h-dvh bg-cud-bg p-0 text-cud-text sm:p-2">
+      <div className="mx-auto grid min-h-[100dvh] w-full max-w-[1440px] grid-cols-1 overflow-hidden border-y border-cud-border bg-cud-bg sm:min-h-[calc(100dvh-1rem)] sm:rounded-xl sm:border xl:grid-cols-2">
+        <main className="order-1 flex min-h-[620px] min-w-0 flex-col px-5 py-5 sm:px-8 sm:py-8 lg:px-12 xl:order-2 xl:min-h-[calc(100dvh-1rem)] xl:px-12 xl:py-10 2xl:px-16">
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <Image
+              src="/brand/logo-horizontal.svg"
+              alt="Coworking-UD — Sistema de espacios y recursos compartidos"
+              width={520}
+              height={116}
+              className="h-auto w-[180px] shrink-0 dark:hidden"
+              priority
+            />
+            <div className="hidden shrink-0 dark:block">
+              <Image
+                src="/brand/logo-inverso.svg"
+                alt="Coworking-UD — Sistema de espacios y recursos compartidos"
+                width={520}
+                height={116}
+                className="h-auto w-[180px]"
+                priority
+              />
+            </div>
             <ThemeToggle />
+          </header>
+          <div className="my-auto w-full py-10 xl:py-12">
+            <div className="mx-auto w-full max-w-[460px]">{children}</div>
           </div>
-          <div className="mb-8 hidden md:block">
-            <Image
-              src="/brand/logo-principal.svg"
-              alt="Coworking-UD — Sistema de espacios y recursos compartidos"
-              width={132}
-              height={122}
-              className="dark:hidden"
-              priority
-            />
-            <Image
-              src="/brand/logo-inverso.svg"
-              alt="Coworking-UD — Sistema de espacios y recursos compartidos"
-              width={180}
-              height={40}
-              className="hidden dark:block"
-              priority
-            />
-          </div>
-          <div className="flex flex-1 flex-col lg:justify-end">{children}</div>
+          <footer className="border-t border-cud-border pt-4">
+            <p className="font-mono text-[11px] leading-5 tracking-wide text-cud-text-muted">
+              COWORKING-UD · SISTEMA DE ESPACIOS Y RECURSOS COMPARTIDOS
+            </p>
+          </footer>
         </main>
-        <div
-          aria-hidden="true"
-          data-access-segment="middle"
-          className="pointer-events-none absolute bottom-[var(--access-y)] left-[41.6667%] hidden lg:block"
-        >
-          <div className="h-0 w-16 border-t-2 border-dashed border-cud-accent" />
-        </div>
-        <div
-          aria-hidden="true"
-          data-access-segment="card"
-          className="pointer-events-none absolute bottom-[var(--access-y)] left-[calc(41.6667%+4rem)] hidden lg:block"
-        >
-          <div className="h-0 w-8 border-t-2 border-dashed border-cud-accent" />
-        </div>
+        <BrandPanel
+          variant={variant}
+          className="order-2 min-w-0 xl:order-1"
+        />
       </div>
-      <footer className="flex flex-col gap-3 border-t border-cud-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-cud-text-muted">
-          Coworking-UD · Sistema de espacios y recursos compartidos
-        </p>
-        <div className="sm:hidden">
-          <ThemeToggle />
-        </div>
-      </footer>
     </div>
   );
 }

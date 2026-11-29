@@ -17,7 +17,7 @@ export function AuthSubmitButton({
         type="submit"
         variant="primary"
         disabled={isSubmitting}
-        className="mt-1 w-full"
+        className="mt-1 w-full sm:w-fit sm:min-w-[172px]"
         data-access-target
       >
         {isSubmitting ? (
