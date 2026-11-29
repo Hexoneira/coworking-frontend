@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  getPostLoginPath,
+  PASSWORD_CHANGE_PATH,
   getSafeReturnUrl,
   resolveProxyRedirect,
 } from "./navigation";
@@ -21,10 +21,9 @@ describe("getSafeReturnUrl", () => {
   });
 });
 
-describe("getPostLoginPath", () => {
-  it("prioriza el cambio obligatorio de contraseña", () => {
-    expect(getPostLoginPath(true, "/carnet")).toBe("/cambiar-clave");
-    expect(getPostLoginPath(false, "/carnet")).toBe("/carnet");
+describe("PASSWORD_CHANGE_PATH", () => {
+  it("usa la ruta interna de cambio obligatorio", () => {
+    expect(PASSWORD_CHANGE_PATH).toBe("/cambiar-clave");
   });
 });
 

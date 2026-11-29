@@ -16,8 +16,8 @@ export function useLogout(options: { client?: AuthApiClient } = {}) {
     setError(null);
     try {
       await logout(options.client);
-    } catch (caught) {
-      setError(toAuthErrorView(caught));
+    } catch (error_) {
+      setError(toAuthErrorView(error_));
     } finally {
       setIsPending(false);
       router.replace("/login");

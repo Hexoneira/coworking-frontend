@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema } from "./schemas";
 import { login, type AuthApiClient, type AuthSession } from "./services";
 import { toAuthErrorView, type AuthErrorView } from "./errors";
-import { getPostLoginPath } from "./navigation";
+import { getSafeReturnUrl, PASSWORD_CHANGE_PATH } from "./navigation";
 import type { LoginFormValues } from "./schemas";
 
 export function useLoginForm(options: { returnUrl?: string; client?: AuthApiClient } = {}) {
@@ -28,9 +28,10 @@ export function useLoginForm(options: { returnUrl?: string; client?: AuthApiClie
     try {
       const nextSession = await login(values, options.client);
       setSession(nextSession);
-      router.replace(
-        getPostLoginPath(nextSession.requiresPasswordChange, options.returnUrl),
-      );
+      const destination = nextSession.requiresPasswordChange
+        ? PASSWORD_CHANGE_PATH
+        : getSafeReturnUrl(options.returnUrl);
+      router.replace(destination);
       router.refresh();
     } catch (error) {
       const mapped = toAuthErrorView(error);
