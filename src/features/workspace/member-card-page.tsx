@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { toast } from "sonner";
+import { BrandLogo } from "./brand-logo";
+import { getWorkspaceRoleLabel } from "./role-label";
+import { useDemoAction } from "./use-demo-action";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -104,28 +105,15 @@ export function MemberCredentialCard({
 export function MemberCardPage() {
   const { session } = useWorkspaceSession();
   const { submit: logout, isPending: isLoggingOut } = useLogout();
-  const [dialog, setDialog] = useState<"resource" | "guest" | null>(null);
+  const { dialog, setDialog, close, submit } = useDemoAction<"resource" | "guest">();
   const fullName = `${session.user.firstName} ${session.user.lastName}`;
   const membership = session.memberships.find(
     (item) =>
       item.groupId === session.user.primaryGroupId && item.status === "ACTIVE",
   );
-  const role =
-    session.user.globalRole === "GLOBAL_ADMIN"
-      ? "Administración global"
-      : membership?.groupRole === "GROUP_ADMIN"
-        ? "Administración de grupo"
-        : "Miembro de la comunidad";
+  const role = getWorkspaceRoleLabel(session, membership, "Miembro de la comunidad");
   const dialogTitle =
     dialog === "resource" ? "Solicitar recurso" : "Invitar persona externa";
-
-  function handleDemoSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    toast.info("Vista de muestra", {
-      description: "No se envió al servicio ni se guardaron cambios.",
-    });
-    setDialog(null);
-  }
 
   return (
     <div className="cud-carnet-page min-h-[100svh] overflow-x-clip bg-cud-bg text-cud-text">
@@ -136,22 +124,7 @@ export function MemberCardPage() {
         Saltar al contenido
       </a>
       <header className="flex h-14 items-center justify-between gap-3 border-b border-cud-border bg-cud-surface px-4 sm:h-[68px] sm:px-8">
-        <Image
-          src="/brand/logo-horizontal.svg"
-          alt="Coworking-UD — Sistema de espacios y recursos compartidos"
-          width={520}
-          height={116}
-          className="h-auto w-[168px] dark:hidden sm:w-[190px]"
-          priority
-        />
-        <Image
-          src="/brand/logo-inverso.svg"
-          alt="Coworking-UD — Sistema de espacios y recursos compartidos"
-          width={520}
-          height={116}
-          className="hidden h-auto w-[168px] dark:block sm:w-[190px]"
-          priority
-        />
+        <BrandLogo width={190} priority />
         <div className="flex items-center gap-2">
           <span className="hidden font-mono text-[10px] uppercase tracking-wider text-cud-text-muted sm:block">
             {fullName}
@@ -268,12 +241,12 @@ export function MemberCardPage() {
       <MorphingDialog
         open={dialog !== null}
         onOpenChange={(open) => {
-          if (!open) setDialog(null);
+          if (!open) close();
         }}
         title={dialogTitle}
         description="Demostración visual: la solicitud no se enviará ni quedará guardada."
       >
-        <form className="space-y-4" onSubmit={handleDemoSubmit}>
+        <form className="space-y-4" onSubmit={submit}>
           {dialog === "resource" ? (
             <>
               <Input label="Recurso solicitado" required />
@@ -290,7 +263,7 @@ export function MemberCardPage() {
             <Button
               variant="secondary"
               className="w-full sm:w-auto"
-              onClick={() => setDialog(null)}
+              onClick={close}
             >
               Cancelar
             </Button>

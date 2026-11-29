@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { StatusBadge } from "@/components/shared/status-badge";
+import { useDemoAction } from "./use-demo-action";
+import { WorkspaceRow } from "./workspace-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MorphingDialog } from "./morphing-dialog";
@@ -34,11 +34,6 @@ function MetricCard({
   );
 }
 
-function RowStatus({ row }: Readonly<{ row: DemoRow }>) {
-  if (!row.status) return <span className="text-cud-text-muted">—</span>;
-  return <StatusBadge tone={row.status.tone} label={row.status.label} />;
-}
-
 export function WorkspacePage({
   section,
 }: Readonly<{ section: WorkspaceSection }>) {
@@ -47,11 +42,11 @@ export function WorkspacePage({
   const isAdministrator = isWorkspaceAdministrator(session);
   const page = WORKSPACE_PAGES[section];
   const [query, setQuery] = useState("");
-  const [dialog, setDialog] = useState<{
+  const { dialog, setDialog, close, submit } = useDemoAction<{
     title: string;
     description: string;
     fields?: string[];
-  } | null>(null);
+  }>();
 
   const rows = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("es");
@@ -78,14 +73,6 @@ export function WorkspacePage({
 
   function showRowDialog(row: DemoRow) {
     setDialog({ title: row.primary, description: row.details });
-  }
-
-  function submitDemoAction(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    toast.info("Vista de muestra", {
-      description: "No se envió al servicio ni se guardaron cambios.",
-    });
-    setDialog(null);
   }
 
   if (!isAdministrator) {
@@ -176,25 +163,7 @@ export function WorkspacePage({
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} className="border-b border-cud-border/70 last:border-0">
-                  <th scope="row" className="px-2 py-4 font-mono text-xs font-medium text-cud-text">
-                    {row.id}
-                  </th>
-                  <td className="max-w-[360px] px-2 py-4">
-                    <span className="block font-medium text-cud-text">{row.primary}</span>
-                    <span className="mt-1 block text-xs text-cud-text-muted">{row.secondary}</span>
-                  </td>
-                  <td className="px-2 py-4"><RowStatus row={row} /></td>
-                  <td className="px-2 py-4 text-right">
-                    <Button
-                      variant="ghost"
-                      className="min-h-11 px-3 text-sm"
-                      onClick={() => showRowDialog(row)}
-                    >
-                      {row.action ?? "Ver detalle"}
-                    </Button>
-                  </td>
-                </tr>
+                <WorkspaceRow key={row.id} row={row} onAction={showRowDialog} layout="table" />
               ))}
             </tbody>
           </table>
@@ -202,24 +171,7 @@ export function WorkspacePage({
 
         <ul className="divide-y divide-cud-border md:hidden">
           {rows.map((row) => (
-            <li key={row.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium text-cud-text">{row.primary}</p>
-                  <p className="mt-1 break-words font-mono text-[10px] text-cud-text-muted">
-                    {row.id} · {row.secondary}
-                  </p>
-                </div>
-                <RowStatus row={row} />
-              </div>
-              <Button
-                variant="secondary"
-                className="w-full"
-                onClick={() => showRowDialog(row)}
-              >
-                {row.action ?? "Ver detalle"}
-              </Button>
-            </li>
+            <WorkspaceRow key={row.id} row={row} onAction={showRowDialog} layout="list" />
           ))}
           {rows.length === 0 ? (
             <li className="py-8 text-center text-sm text-cud-text-muted">
@@ -232,13 +184,13 @@ export function WorkspacePage({
       <MorphingDialog
         open={dialog !== null}
         onOpenChange={(open) => {
-          if (!open) setDialog(null);
+          if (!open) close();
         }}
         title={dialog?.title ?? ""}
         description={dialog?.description}
       >
         {dialog?.fields ? (
-          <form className="space-y-4" onSubmit={submitDemoAction}>
+          <form className="space-y-4" onSubmit={submit}>
             {dialog.fields.map((field) => (
               <Input key={field} label={field} required />
             ))}
@@ -246,7 +198,7 @@ export function WorkspacePage({
               <Button
                 variant="secondary"
                 className="w-full sm:w-auto"
-                onClick={() => setDialog(null)}
+                onClick={close}
               >
                 Cancelar
               </Button>
@@ -257,7 +209,7 @@ export function WorkspacePage({
           </form>
         ) : (
           <div className="flex justify-end">
-            <Button onClick={() => setDialog(null)}>Cerrar</Button>
+            <Button onClick={close}>Cerrar</Button>
           </div>
         )}
       </MorphingDialog>

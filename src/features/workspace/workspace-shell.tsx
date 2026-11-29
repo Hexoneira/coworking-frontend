@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "./brand-logo";
+import { getWorkspaceRoleLabel } from "./role-label";
 import { useLogout } from "@/features/auth/use-logout";
 import { WORKSPACE_NAV } from "./demo-data";
 import { MorphingDialog } from "./morphing-dialog";
@@ -94,12 +96,7 @@ export function WorkspaceShell({
   const primaryMembership = session.memberships.find(
     (membership) => membership.groupId === session.user.primaryGroupId,
   );
-  const roleLabel =
-    session.user.globalRole === "GLOBAL_ADMIN"
-      ? "Administración global"
-      : primaryMembership?.groupRole === "GROUP_ADMIN"
-        ? "Administración de grupo"
-        : "Miembro";
+  const roleLabel = getWorkspaceRoleLabel(session, primaryMembership);
 
   return (
     <div className="min-h-dvh bg-cud-bg text-cud-text lg:flex">
@@ -175,22 +172,7 @@ export function WorkspaceShell({
               </span>
             </div>
             <div className="sm:hidden">
-              <Image
-                src="/brand/logo-horizontal.svg"
-                alt="Coworking-UD"
-                width={520}
-                height={116}
-                className="h-auto w-[154px] dark:hidden"
-                priority
-              />
-              <Image
-                src="/brand/logo-inverso.svg"
-                alt="Coworking-UD"
-                width={520}
-                height={116}
-                className="hidden h-auto w-[154px] dark:block"
-                priority
-              />
+              <BrandLogo width={154} priority />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">

@@ -42,13 +42,16 @@ export function MorphingDialog({
         event.preventDefault();
         onOpenChange(false);
       }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onOpenChange(false);
-      }}
       onClose={() => {
         if (open) onOpenChange(false);
       }}
     >
+      <button
+        type="button"
+        aria-label="Cerrar diálogo"
+        onClick={() => onOpenChange(false)}
+        className="fixed inset-0 z-0 h-full w-full cursor-default"
+      />
       <section
         className={`cud-dialog__panel cud-card relative p-5 sm:p-7 ${panelClassName}`.trim()}
       >
