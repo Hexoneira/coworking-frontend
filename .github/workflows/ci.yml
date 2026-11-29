@@ -31,6 +31,9 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
+      - name: Verificar dependencias
+        run: pnpm peers check
+
       - name: Lint
         run: pnpm lint
 
