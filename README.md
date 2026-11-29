@@ -89,16 +89,19 @@ Configura `.env.local` tomando como base [`.env.example`](.env.example):
 
 `src/features/auth/` contiene esquemas Zod, servicios, hooks de formulario, errores y navegación segura. `src/proxy.ts` actúa únicamente como primera barrera por presencia de cookie; no demuestra que la sesión sea válida ni reemplaza la autorización de FastAPI.
 
-La presentación visual y la integración final del formulario se entregan en un corte posterior. No se ha creado todavía la página de login.
+La interfaz de login y cambio de contraseña usa estos hooks y servicios. Incluye validación, errores, mostrar/ocultar clave, estados de envío y navegación segura.
 
 ## Estructura
 
+- `src/app/login/`: acceso con documento universitario y contraseña.
+- `src/app/cambiar-clave/`: cambio obligatorio de contraseña temporal.
 - `src/app/`: rutas, layout, Route Handler BFF (`/api/v1/[[...path]]`) y tokens globales.
 - `src/components/ui/`: primitivas de botones, campos y tarjetas.
 - `src/components/shared/`: estados compartidos, badges y selector de tema.
 - `src/lib/api/`: esquema generado, cliente HTTP, idempotencia y errores.
 - `src/lib/bff/`: configuración en runtime, allowlist, proxy de autenticación y mocks dinámicos de dev/test.
 - `src/features/auth/`: esquemas, servicios, hooks y navegación de autenticación.
+- `src/features/auth/components/`: presentación responsive de login y cambio de contraseña.
 - `src/proxy.ts`: primera barrera de navegación por presencia de cookie.
 - `public/brand/`: logotipos y favicon oficiales del manual de marca.
 - `docs/adr/`: decisiones de arquitectura.
@@ -125,9 +128,9 @@ El contrato funcional de backend se mantiene fuera de este repositorio, en `../c
 - Primitivas accesibles y estados compartidos de carga, vacío, error y éxito.
 - Cliente OpenAPI tipado con pruebas unitarias de transporte y errores.
 - BFF de autenticación bajo `/api/v1/auth/*` con allowlist, validación de configuración en runtime y mocks dinámicos solo para desarrollo/test.
-- Base headless de autenticación con 36 pruebas unitarias y barrera inicial `proxy.ts`.
+- Base headless e interfaz responsive de autenticación con 45 pruebas unitarias y barrera inicial `proxy.ts`.
 - CI para instalación, peers, lint, typegen, typecheck, pruebas unitarias y build.
-- Sin interfaz de login, integración visual, Docker ni despliegue configurado.
+- Sin dashboard protegido, E2E visual, Docker ni despliegue configurado.
 
 ## Autor
 
