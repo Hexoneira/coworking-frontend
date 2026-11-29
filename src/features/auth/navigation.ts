@@ -1,4 +1,5 @@
 const PUBLIC_PATHS = new Set(["/", "/login", "/pase/invitado"]);
+export const PASSWORD_CHANGE_PATH = "/cambiar-clave";
 
 export function getSafeReturnUrl(rawUrl?: string | null): string {
   if (!rawUrl || rawUrl === "/login" || rawUrl === "/cambiar-clave") {
@@ -15,21 +16,14 @@ export function getSafeReturnUrl(rawUrl?: string | null): string {
   }
 
   try {
-    const parsed = new URL(rawUrl, "http://coworking.local");
-    if (parsed.origin !== "http://coworking.local") {
+    const parsed = new URL(rawUrl, "https://coworking.local");
+    if (parsed.origin !== "https://coworking.local") {
       return "/";
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return "/";
   }
-}
-
-export function getPostLoginPath(
-  requiresPasswordChange: boolean,
-  returnUrl?: string | null,
-): string {
-  return requiresPasswordChange ? "/cambiar-clave" : getSafeReturnUrl(returnUrl);
 }
 
 export function resolveProxyRedirect(
