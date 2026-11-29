@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Source_Serif_4 } from "next/font/google";
+import { AppToaster } from "@/components/shared/app-toaster";
 import "./globals.css";
 
 const ibmPlexSans = IBM_Plex_Sans({
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-cud-bg text-cud-text font-sans">
         {children}
+        <AppToaster />
       </body>
     </html>
   );

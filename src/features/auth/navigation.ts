@@ -1,4 +1,4 @@
-const PUBLIC_PATHS = new Set(["/", "/login", "/pase/invitado"]);
+const PUBLIC_PATHS = new Set(["/login", "/pase/invitado"]);
 export const PASSWORD_CHANGE_PATH = "/cambiar-clave";
 
 export function getSafeReturnUrl(rawUrl?: string | null): string {
