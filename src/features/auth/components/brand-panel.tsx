@@ -1,17 +1,19 @@
-import { PlantaComun } from "./planta-comun";
+import Image from "next/image";
 
 const COPY = {
   login: {
-    eyebrow: "LA PLANTA COMÚN · TERCER PISO ADMINISTRATIVO",
-    tagline: ["Un espacio común.", "Trabajo que deja huella."],
+    eyebrow: "LA PLANTA COMÚN",
+    tagline: ["Un espacio común.", "Trabajo que deja", "huella."],
     description:
-      "Seis oficinas, una sala de juntas y un coworking central. Un solo lugar para coordinar espacios y recursos compartidos.",
+      "Coordina espacios, recursos y encuentros de la comunidad universitaria.",
+    footer: "TERCER PISO ADMINISTRATIVO · UNIVERSIDAD DISTRITAL",
   },
   change: {
-    eyebrow: "SEGURIDAD DE LA CUENTA · COWORKING-UD",
+    eyebrow: "SEGURIDAD DE LA CUENTA",
     tagline: ["Una contraseña nueva,", "el mismo espacio común."],
     description:
       "Tu contraseña actual es temporal. Crea una definitiva para proteger tu acceso y continuar en el tercer piso.",
+    footer: "TERCER PISO ADMINISTRATIVO · UNIVERSIDAD DISTRITAL",
   },
 } as const;
 
@@ -24,27 +26,40 @@ export function BrandPanel({
   return (
     <aside
       aria-label="Contexto del tercer piso"
-      className={`relative flex flex-col gap-6 overflow-hidden border-t border-cud-border pt-7 sm:pt-9 xl:justify-center xl:border-0 xl:pt-0 ${className}`.trim()}
+      className={`relative isolate flex min-h-[380px] flex-col justify-between gap-12 overflow-hidden bg-cud-auth-panel px-6 py-7 text-cud-hero-text sm:min-h-[440px] sm:px-10 sm:py-10 xl:min-h-[calc(100dvh-1rem)] xl:px-12 xl:py-12 2xl:px-16 2xl:py-14 ${className}`.trim()}
     >
-      <div className="max-w-md">
-        <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-cud-text-muted">
+      <div className="relative z-10">
+        <Image
+          src="/brand/logo-inverso.svg"
+          alt="Coworking-UD — Sistema de espacios y recursos compartidos"
+          width={520}
+          height={116}
+          className="h-auto w-[min(100%,230px)]"
+          priority
+        />
+      </div>
+      <div
+        aria-hidden="true"
+        className="cud-auth-grid pointer-events-none absolute bottom-[6%] right-[8%] hidden h-[min(26vw,200px)] w-[min(38%,280px)] xl:block"
+      />
+      <div className="relative z-10 max-w-[540px] py-2 xl:my-auto xl:py-10">
+        <p className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-cud-hero-muted">
           {copy.eyebrow}
         </p>
-        <h2 className="mt-4 font-serif text-3xl leading-tight text-pretty text-cud-text sm:text-4xl lg:text-[2.75rem] lg:leading-[1.15]">
+        <h2 className="mt-5 text-pretty text-4xl font-semibold leading-[1.08] tracking-tight text-cud-hero-text sm:text-5xl xl:max-w-[480px] xl:text-[2.75rem]">
           {copy.tagline.map((line) => (
             <span key={line} className="block">
               {line}
             </span>
           ))}
         </h2>
-        <p className="mt-4 max-w-sm text-base leading-6 text-cud-text-muted">
+        <p className="mt-5 max-w-[440px] text-base leading-7 text-cud-hero-muted sm:text-lg">
           {copy.description}
         </p>
       </div>
-      <PlantaComun
-        withAccessLine
-        className="pointer-events-none h-auto w-full max-w-[360px] self-end lg:max-w-[420px]"
-      />
+      <p className="relative z-10 font-mono text-[11px] leading-5 tracking-[0.08em] text-cud-hero-text">
+        {copy.footer}
+      </p>
     </aside>
   );
 }

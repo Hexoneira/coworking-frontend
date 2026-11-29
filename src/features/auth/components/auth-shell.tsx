@@ -11,38 +11,44 @@ export function AuthShell({
   children?: ReactNode;
 }>) {
   return (
-    <div className="flex min-h-dvh flex-col bg-cud-bg text-cud-text">
-      <header className="mx-auto flex w-full max-w-[1280px] flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-4 lg:px-12">
-        <div className="rounded-sm bg-cud-paper p-5">
-          <Image
-            src="/brand/logo-principal.svg"
-            alt="Coworking-UD — Sistema de espacios y recursos compartidos"
-            width={150}
-            height={139}
-            className="h-auto w-[150px]"
-            priority
-          />
-        </div>
-        <div className="self-start sm:self-auto">
-          <ThemeToggle />
-        </div>
-      </header>
-      <main className="mx-auto grid w-full max-w-[1280px] flex-1 grid-cols-1 content-start gap-y-12 px-4 pb-12 pt-6 sm:gap-y-16 sm:px-8 sm:pt-10 xl:grid-cols-12 xl:items-center xl:gap-x-10 xl:gap-y-0 xl:px-12 xl:py-16">
-        <div className="order-1 min-w-0 xl:col-span-5 xl:col-start-8 xl:row-start-1">
-          {children}
-        </div>
+    <div className="min-h-dvh bg-cud-bg p-0 text-cud-text sm:p-2">
+      <div className="mx-auto grid min-h-[100dvh] w-full max-w-[1440px] grid-cols-1 overflow-hidden border-y border-cud-border bg-cud-bg sm:min-h-[calc(100dvh-1rem)] sm:rounded-xl sm:border xl:grid-cols-2">
+        <main className="order-1 flex min-h-[620px] min-w-0 flex-col px-5 py-5 sm:px-8 sm:py-8 lg:px-12 xl:order-2 xl:min-h-[calc(100dvh-1rem)] xl:px-12 xl:py-10 2xl:px-16">
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <Image
+              src="/brand/logo-horizontal.svg"
+              alt="Coworking-UD — Sistema de espacios y recursos compartidos"
+              width={520}
+              height={116}
+              className="h-auto w-[180px] shrink-0 dark:hidden"
+              priority
+            />
+            <div className="hidden shrink-0 dark:block">
+              <Image
+                src="/brand/logo-inverso.svg"
+                alt="Coworking-UD — Sistema de espacios y recursos compartidos"
+                width={520}
+                height={116}
+                className="h-auto w-[180px]"
+                priority
+              />
+            </div>
+            <ThemeToggle />
+          </header>
+          <div className="my-auto w-full py-10 xl:py-12">
+            <div className="mx-auto w-full max-w-[460px]">{children}</div>
+          </div>
+          <footer className="border-t border-cud-border pt-4">
+            <p className="font-mono text-[11px] leading-5 tracking-wide text-cud-text-muted">
+              COWORKING-UD · SISTEMA DE ESPACIOS Y RECURSOS COMPARTIDOS
+            </p>
+          </footer>
+        </main>
         <BrandPanel
           variant={variant}
-          className="order-2 min-w-0 xl:col-span-6 xl:col-start-1 xl:row-start-1"
+          className="order-2 min-w-0 xl:order-1"
         />
-      </main>
-      <footer className="border-t border-cud-border">
-        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
-          <p className="font-mono text-xs uppercase tracking-[0.1em] text-cud-text-muted">
-            Coworking-UD · Sistema de espacios y recursos compartidos
-          </p>
-        </div>
-      </footer>
+      </div>
     </div>
   );
 }

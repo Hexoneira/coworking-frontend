@@ -8,6 +8,7 @@ import { ModuleStrip } from "./module-strip";
 import { ServerErrorAlert } from "./server-error-alert";
 import { AuthSubmitButton } from "./auth-submit-button";
 import { AuthShell } from "./auth-shell";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 describe("PasswordField", () => {
   it("renderiza la contraseña oculta con toggle accesible de 44px", () => {
@@ -67,8 +68,12 @@ describe("BrandPanel", () => {
   it("mantiene el tagline oficial en el login", () => {
     const html = renderToStaticMarkup(createElement(BrandPanel, { variant: "login" }));
     expect(html).toContain("Un espacio común.");
-    expect(html).toContain("Trabajo que deja huella.");
+    expect(html).toContain("Trabajo que deja");
+    expect(html).toContain("huella.");
     expect(html).toContain("LA PLANTA COMÚN");
+    expect(html).toContain("/brand/logo-inverso.svg");
+    expect(html).toContain("bg-cud-auth-panel");
+    expect(html).toContain("TERCER PISO ADMINISTRATIVO");
   });
 
   it("explica el cambio obligatorio sin copiar el login", () => {
@@ -88,7 +93,21 @@ describe("AuthShell", () => {
     expect(html.indexOf("Formulario principal")).toBeLessThan(
       html.indexOf("LA PLANTA COMÚN"),
     );
-    expect(html).toContain("/brand/logo-principal.svg");
+    expect(html).toContain("/brand/logo-horizontal.svg");
+    expect(html).toContain("/brand/logo-inverso.svg");
+    expect(html).toContain("grid-cols-1");
+    expect(html).toContain("xl:grid-cols-2");
+  });
+});
+
+describe("ThemeToggle", () => {
+  it("usa un icono con nombre accesible y un target táctil de 48px", () => {
+    const html = renderToStaticMarkup(createElement(ThemeToggle));
+    expect(html).toContain('aria-label="Cambiar a modo oscuro"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("!h-12 !min-h-12 !w-12");
+    expect(html).not.toContain("Cambiar a modo oscuro</button>");
   });
 });
 

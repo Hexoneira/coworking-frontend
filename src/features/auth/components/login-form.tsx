@@ -20,7 +20,7 @@ export function LoginForm({ returnUrl }: Readonly<{ returnUrl?: string }>) {
       {serverError ? <ServerErrorAlert error={serverError} /> : null}
       <Input
         label="Documento universitario"
-        helperText="Solo números. El acceso lo asigna administración; no hay registro público."
+        helperText="Ingresa solo números."
         error={errors.documentNumber?.message}
         inputMode="numeric"
         autoComplete="username"

@@ -11,11 +11,12 @@ type AuthSearchParams = Promise<{
 
 const COPY = {
   login: {
-    title: "Acceso al tercer piso",
-    eyebrow: "LA PLANTA COMÚN · ACCESO",
+    title: "Qué bueno tenerte aquí.",
+    eyebrow: "ACCESO A LA COMUNIDAD",
     description:
       "Ingresa con tu documento universitario y la contraseña asignada por administración.",
     note: "¿Olvidaste la contraseña? Contacta a administración.",
+    footer: "El acceso lo crea administración. No hay registro público.",
     fields: 2 as const,
   },
   change: {
@@ -24,6 +25,7 @@ const COPY = {
     description:
       "Tu contraseña actual es temporal. La nueva debe ser distinta de la actual, de tu documento y de tu correo.",
     note: "Al cambiarla se cerrarán tus otras sesiones.",
+    footer: "",
     fields: 3 as const,
   },
 } as const;
@@ -60,12 +62,12 @@ export function AuthFormPage({
         aria-labelledby={`${variant}-title`}
         className="w-full max-w-[460px]"
       >
-        <p className="mb-4 font-mono text-xs font-medium uppercase tracking-[0.12em] text-cud-text-muted">
+        <p className="mb-2 font-mono text-xs font-medium uppercase tracking-[0.16em] text-cud-text-muted">
           {copy.eyebrow}
         </p>
         <h1
           id={`${variant}-title`}
-          className="text-3xl font-semibold leading-tight tracking-tight text-cud-text sm:text-[2.375rem] sm:leading-[1.2]"
+          className="text-3xl font-semibold leading-[1.15] tracking-tight text-cud-text sm:text-[2.25rem]"
         >
           {copy.title}
         </h1>
@@ -75,9 +77,14 @@ export function AuthFormPage({
         <Suspense fallback={<FormSkeleton fields={copy.fields} />}>
           <AuthFormLoader variant={variant} searchParams={searchParams} />
         </Suspense>
-        <p className="mt-6 border-t border-cud-border pt-4 text-sm leading-5 text-cud-text-muted">
+        <p className="mt-6 text-sm leading-5 text-cud-text-muted">
           {copy.note}
         </p>
+        {copy.footer ? (
+          <p className="mt-8 border-t border-cud-border pt-4 font-mono text-[11px] leading-5 text-cud-text-muted">
+            {copy.footer}
+          </p>
+        ) : null}
       </section>
     </AuthShell>
   );
