@@ -15,31 +15,36 @@ const COPY = {
   },
 } as const;
 
-export function BrandPanel({ variant }: Readonly<{ variant: "login" | "change" }>) {
+export function BrandPanel({
+  variant,
+  className = "",
+}: Readonly<{ variant: "login" | "change"; className?: string }>) {
   const copy = COPY[variant];
 
   return (
-    <div className="relative overflow-hidden bg-cud-hero-bg px-6 pb-32 pt-10 text-cud-hero-text sm:px-10 md:col-span-6 md:pb-10 lg:col-span-5">
-      <div className="relative">
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-cud-hero-muted">
+    <aside
+      aria-label="Contexto del tercer piso"
+      className={`relative flex flex-col gap-6 overflow-hidden border-t border-cud-border pt-7 sm:pt-9 xl:justify-center xl:border-0 xl:pt-0 ${className}`.trim()}
+    >
+      <div className="max-w-md">
+        <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-cud-text-muted">
           {copy.eyebrow}
         </p>
-        <p className="mt-6 max-w-md font-serif text-2xl leading-snug text-pretty sm:text-3xl lg:text-4xl xl:max-w-lg xl:text-[2.75rem] xl:leading-[1.15]">
+        <h2 className="mt-4 font-serif text-3xl leading-tight text-pretty text-cud-text sm:text-4xl lg:text-[2.75rem] lg:leading-[1.15]">
           {copy.tagline.map((line) => (
             <span key={line} className="block">
               {line}
             </span>
           ))}
-        </p>
-        <p className="mt-4 max-w-sm text-sm leading-relaxed text-cud-hero-muted">
+        </h2>
+        <p className="mt-4 max-w-sm text-base leading-6 text-cud-text-muted">
           {copy.description}
         </p>
       </div>
       <PlantaComun
         withAccessLine
-        className="pointer-events-none absolute right-0 bottom-[calc(var(--access-y)-180px)] hidden lg:block"
+        className="pointer-events-none h-auto w-full max-w-[360px] self-end lg:max-w-[420px]"
       />
-      <PlantaComun className="pointer-events-none absolute bottom-6 right-6 h-24 w-24 md:h-48 md:w-48 lg:hidden" />
-    </div>
+    </aside>
   );
 }

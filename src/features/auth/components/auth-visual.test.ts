@@ -7,6 +7,7 @@ import { BrandPanel } from "./brand-panel";
 import { ModuleStrip } from "./module-strip";
 import { ServerErrorAlert } from "./server-error-alert";
 import { AuthSubmitButton } from "./auth-submit-button";
+import { AuthShell } from "./auth-shell";
 
 describe("PasswordField", () => {
   it("renderiza la contraseña oculta con toggle accesible de 44px", () => {
@@ -24,8 +25,8 @@ describe("PasswordField", () => {
     const html = renderToStaticMarkup(
       createElement(PasswordField, { label: "Contraseña", error: "Requerida" }),
     );
-    expect(html).toContain('role="alert"');
     expect(html).toContain('aria-invalid="true"');
+    expect(html).toMatch(/aria-describedby="[^"]+-error"/);
     expect(html).toContain("Requerida");
   });
 
@@ -74,6 +75,20 @@ describe("BrandPanel", () => {
     const html = renderToStaticMarkup(createElement(BrandPanel, { variant: "change" }));
     expect(html).toContain("contraseña actual es temporal");
     expect(html).not.toContain("Un espacio común. Trabajo que deja huella.");
+  });
+});
+
+describe("AuthShell", () => {
+  it("prioriza el formulario antes del contenido editorial en el orden del documento", () => {
+    const html = renderToStaticMarkup(
+      createElement(AuthShell, {
+        variant: "login",
+      }, createElement("div", null, "Formulario principal")),
+    );
+    expect(html.indexOf("Formulario principal")).toBeLessThan(
+      html.indexOf("LA PLANTA COMÚN"),
+    );
+    expect(html).toContain("/brand/logo-principal.svg");
   });
 });
 

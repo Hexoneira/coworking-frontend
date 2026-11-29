@@ -16,7 +16,7 @@ export function ServerErrorAlert({ error }: Readonly<{ error: AuthErrorView }>) 
       ref={alertRef}
       tabIndex={-1}
       role="alert"
-      className="flex flex-col gap-2 rounded-[6px] border border-cud-danger/40 bg-cud-danger-bg p-4 focus:outline-none"
+      className="flex flex-col gap-2 rounded-[6px] border border-cud-danger bg-cud-danger-bg p-4 focus:outline-2 focus:outline-cud-focus focus:outline-offset-2"
     >
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge tone="danger" label="Error" />
