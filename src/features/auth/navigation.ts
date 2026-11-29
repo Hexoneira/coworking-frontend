@@ -31,10 +31,6 @@ export function resolveProxyRedirect(
   hasSessionCookie: boolean,
   search = "",
 ): string | null {
-  if (pathname === "/login" && hasSessionCookie) {
-    return "/";
-  }
-
   if (PUBLIC_PATHS.has(pathname) || pathname.startsWith("/pase/invitado/")) {
     return null;
   }
