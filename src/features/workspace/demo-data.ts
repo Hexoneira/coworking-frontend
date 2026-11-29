@@ -203,4 +203,10 @@ export const WORKSPACE_NAV: { href: string; label: string; section: WorkspaceSec
   { href: "/solicitudes", label: "Solicitudes", section: "solicitudes" },
 ];
 
+export const WORKSPACE_ADMIN_NAV: { href: string; label: string; section: WorkspaceSection }[] = [
+  ...WORKSPACE_NAV,
+  { href: "/grupos", label: "Grupos", section: "resumen" },
+  { href: "/usuarios", label: "Usuarios", section: "miembros" },
+];
+
 export const DEMO_QR_VALUE = "COWORKING-UD-DEMO-NO-VALIDO";
