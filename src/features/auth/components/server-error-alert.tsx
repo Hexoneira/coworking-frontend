@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { AuthErrorView } from "../errors";
 
-export function ServerErrorAlert({ error }: { error: AuthErrorView }) {
+export function ServerErrorAlert({ error }: Readonly<{ error: AuthErrorView }>) {
   const alertRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

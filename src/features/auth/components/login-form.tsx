@@ -2,11 +2,11 @@
 
 import { useLoginForm } from "../use-login-form";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { AuthSubmitButton } from "./auth-submit-button";
 import { PasswordField } from "./password-field";
 import { ServerErrorAlert } from "./server-error-alert";
 
-export function LoginForm({ returnUrl }: { returnUrl?: string }) {
+export function LoginForm({ returnUrl }: Readonly<{ returnUrl?: string }>) {
   const { form, submit, serverError, isSubmitting } = useLoginForm({ returnUrl });
   const { errors } = form.formState;
 
@@ -32,32 +32,12 @@ export function LoginForm({ returnUrl }: { returnUrl?: string }) {
         error={errors.password?.message}
         {...form.register("password")}
       />
-      <Button
-        type="submit"
-        variant="primary"
-        disabled={isSubmitting}
-        className="mt-1 w-full"
-        data-access-target
-      >
-        {isSubmitting ? (
-          <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle
-              cx="12"
-              cy="12"
-              r="9"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeDasharray="42"
-              strokeDashoffset="14"
-            />
-          </svg>
-        ) : null}
-        {isSubmitting ? "Ingresando..." : "Ingresar a mi espacio"}
-      </Button>
-      <p role="status" aria-live="polite" className="sr-only">
-        {isSubmitting ? "Validando tus datos..." : ""}
-      </p>
+      <AuthSubmitButton
+        isSubmitting={isSubmitting}
+        idleLabel="Ingresar a mi espacio"
+        pendingLabel="Ingresando..."
+        statusMessage="Validando tus datos..."
+      />
     </form>
   );
 }

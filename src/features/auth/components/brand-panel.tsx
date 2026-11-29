@@ -15,7 +15,7 @@ const COPY = {
   },
 } as const;
 
-export function BrandPanel({ variant }: { variant: "login" | "change" }) {
+export function BrandPanel({ variant }: Readonly<{ variant: "login" | "change" }>) {
   const copy = COPY[variant];
 
   return (

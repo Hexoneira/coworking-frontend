@@ -31,7 +31,13 @@ export function Input({
     .filter(Boolean)
     .join(" ");
 
-  const fieldClass = `cud-field${trailing ? " cud-field--trailing" : ""}${className ? ` ${className}` : ""}`;
+  const fieldClass = [
+    "cud-field",
+    trailing ? "cud-field--trailing" : null,
+    className || null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="flex flex-col gap-1.5">

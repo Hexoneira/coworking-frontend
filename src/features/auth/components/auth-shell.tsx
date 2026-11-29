@@ -7,10 +7,10 @@ import { ModuleStrip } from "./module-strip";
 export function AuthShell({
   variant,
   children,
-}: {
+}: Readonly<{
   variant: "login" | "change";
   children: ReactNode;
-}) {
+}>) {
   return (
     <div className="flex min-h-dvh flex-col bg-cud-bg text-cud-text">
       <header className="flex items-center border-b border-cud-border bg-cud-surface px-4 py-3 md:hidden">

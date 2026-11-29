@@ -1,11 +1,11 @@
 "use client";
 
 import { useChangePasswordForm } from "../use-change-password-form";
-import { Button } from "@/components/ui/button";
+import { AuthSubmitButton } from "./auth-submit-button";
 import { PasswordField } from "./password-field";
 import { ServerErrorAlert } from "./server-error-alert";
 
-export function ChangePasswordForm({ returnUrl }: { returnUrl?: string }) {
+export function ChangePasswordForm({ returnUrl }: Readonly<{ returnUrl?: string }>) {
   const { form, submit, serverError, isSubmitting } = useChangePasswordForm({ returnUrl });
   const { errors } = form.formState;
 
@@ -36,32 +36,12 @@ export function ChangePasswordForm({ returnUrl }: { returnUrl?: string }) {
         error={errors.confirmNewPassword?.message}
         {...form.register("confirmNewPassword")}
       />
-      <Button
-        type="submit"
-        variant="primary"
-        disabled={isSubmitting}
-        className="mt-1 w-full"
-        data-access-target
-      >
-        {isSubmitting ? (
-          <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle
-              cx="12"
-              cy="12"
-              r="9"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeDasharray="42"
-              strokeDashoffset="14"
-            />
-          </svg>
-        ) : null}
-        {isSubmitting ? "Guardando..." : "Guardar nueva contraseña"}
-      </Button>
-      <p role="status" aria-live="polite" className="sr-only">
-        {isSubmitting ? "Guardando tu nueva contraseña..." : ""}
-      </p>
+      <AuthSubmitButton
+        isSubmitting={isSubmitting}
+        idleLabel="Guardar nueva contraseña"
+        pendingLabel="Guardando..."
+        statusMessage="Guardando tu nueva contraseña..."
+      />
     </form>
   );
 }

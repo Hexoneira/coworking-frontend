@@ -38,7 +38,7 @@ function EyeOffIcon() {
   );
 }
 
-export function PasswordField(props: InputProps) {
+export function PasswordField(props: Readonly<InputProps>) {
   const [visible, setVisible] = useState(false);
 
   return (

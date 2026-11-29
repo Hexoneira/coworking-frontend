@@ -6,6 +6,7 @@ import { PlantaComun } from "./planta-comun";
 import { BrandPanel } from "./brand-panel";
 import { ModuleStrip } from "./module-strip";
 import { ServerErrorAlert } from "./server-error-alert";
+import { AuthSubmitButton } from "./auth-submit-button";
 
 describe("PasswordField", () => {
   it("renderiza la contraseña oculta con toggle accesible de 44px", () => {
@@ -101,5 +102,36 @@ describe("ServerErrorAlert", () => {
     expect(html).toContain('tabindex="-1"');
     expect(html).toContain("INVALID_CREDENTIALS");
     expect(html).toContain("req_test");
+  });
+});
+
+describe("AuthSubmitButton", () => {
+  it("presenta la acción principal en estado inicial", () => {
+    const html = renderToStaticMarkup(
+      createElement(AuthSubmitButton, {
+        isSubmitting: false,
+        idleLabel: "Ingresar",
+        pendingLabel: "Ingresando...",
+        statusMessage: "Validando...",
+      }),
+    );
+    expect(html).toContain('type="submit"');
+    expect(html).toContain("Ingresar");
+    expect(html).not.toContain("animate-spin");
+  });
+
+  it("desactiva la acción y anuncia el estado de envío", () => {
+    const html = renderToStaticMarkup(
+      createElement(AuthSubmitButton, {
+        isSubmitting: true,
+        idleLabel: "Ingresar",
+        pendingLabel: "Ingresando...",
+        statusMessage: "Validando...",
+      }),
+    );
+    expect(html).toContain("disabled");
+    expect(html).toContain("Ingresando...");
+    expect(html).toContain("Validando...");
+    expect(html).toContain("animate-spin");
   });
 });

@@ -24,10 +24,10 @@ function SymbolGroup() {
 export function PlantaComun({
   className = "",
   withAccessLine = false,
-}: {
+}: Readonly<{
   className?: string;
   withAccessLine?: boolean;
-}) {
+}>) {
   if (withAccessLine) {
     return (
       <svg
