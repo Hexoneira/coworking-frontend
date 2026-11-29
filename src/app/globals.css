@@ -24,6 +24,10 @@
   --cud-danger-bg: #F9EAE7;
   --cud-info: #315C70;
   --cud-info-bg: #EAF1F4;
+  --cud-hero-bg: #18363B;
+  --cud-hero-text: #F5F2E9;
+  --cud-hero-muted: #C0CBC5;
+  --cud-hero-accent: #E07A60;
 }
 
 [data-theme="dark"] {
@@ -49,6 +53,10 @@
   --cud-danger-bg: #3B211F;
   --cud-info: #9DC9DA;
   --cud-info-bg: #1E3540;
+  --cud-hero-bg: #1B2B2E;
+  --cud-hero-text: #F5F2E9;
+  --cud-hero-muted: #C0CBC5;
+  --cud-hero-accent: #E07A60;
 }
 
 :root {
@@ -101,6 +109,10 @@
   --color-cud-danger-bg: var(--cud-danger-bg);
   --color-cud-info: var(--cud-info);
   --color-cud-info-bg: var(--cud-info-bg);
+  --color-cud-hero-bg: var(--cud-hero-bg);
+  --color-cud-hero-text: var(--cud-hero-text);
+  --color-cud-hero-muted: var(--cud-hero-muted);
+  --color-cud-hero-accent: var(--cud-hero-accent);
   --font-sans: var(--cud-font-sans);
   --font-mono: var(--cud-font-mono);
   --font-serif: var(--cud-font-editorial);
@@ -191,6 +203,10 @@ button:focus-visible {
   border-color: var(--cud-danger);
 }
 
+.cud-field--trailing {
+  padding-right: 3rem;
+}
+
 .cud-card {
   background: var(--cud-surface);
   border: 1px solid var(--cud-border);
@@ -237,3 +253,5 @@ button:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

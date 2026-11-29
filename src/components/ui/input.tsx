@@ -1,17 +1,21 @@
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode, Ref } from "react";
 import { useId } from "react";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   helperText?: string;
   error?: string;
+  trailing?: ReactNode;
+  ref?: Ref<HTMLInputElement>;
 }
 
 export function Input({
   label,
   helperText,
   error,
+  trailing,
   id,
+  ref,
   className = "",
   ...props
 }: InputProps) {
@@ -27,6 +31,8 @@ export function Input({
     .filter(Boolean)
     .join(" ");
 
+  const fieldClass = `cud-field${trailing ? " cud-field--trailing" : ""}${className ? ` ${className}` : ""}`;
+
   return (
     <div className="flex flex-col gap-1.5">
       <label
@@ -35,13 +41,21 @@ export function Input({
       >
         {label}
       </label>
-      <input
-        id={inputId}
-        aria-invalid={error ? "true" : undefined}
-        aria-describedby={describedBy || undefined}
-        className={`cud-field ${className}`.trim()}
-        {...props}
-      />
+      <div className="relative">
+        <input
+          id={inputId}
+          ref={ref}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={describedBy || undefined}
+          className={fieldClass}
+          {...props}
+        />
+        {trailing ? (
+          <div className="absolute inset-y-0 right-0 flex items-center justify-center">
+            {trailing}
+          </div>
+        ) : null}
+      </div>
       {helperText ? (
         <p id={helperId} className="text-xs text-cud-text-muted">
           {helperText}
