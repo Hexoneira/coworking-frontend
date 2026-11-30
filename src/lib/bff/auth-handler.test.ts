@@ -161,7 +161,7 @@ describe("handleAuthBffRequest", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [targetUrl, init] = fetchMock.mock.calls[0];
-    expect(targetUrl).toBe("https://api.internal.coworking.local/api/v1/auth/login");
+    expect(targetUrl).toBe("https://api.internal.coworking.local/api/v1/auth/login?evil=https%3A%2F%2Fattacker.test");
     expect(init?.cache).toBe("no-store");
     expect(init?.method).toBe("POST");
 
@@ -178,6 +178,35 @@ describe("handleAuthBffRequest", () => {
       init?.body as ArrayBuffer,
     );
     expect(forwardedBody).toBe(bodyPayload);
+  });
+
+  it("propaga query y cuerpo JSON en rutas PATCH dinámicas", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ active: false }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const bodyPayload = JSON.stringify({ active: false });
+
+    const response = await handleAuthBffRequest(
+      new Request("http://localhost:3000/api/v1/groups/G-GLUD?includeInactive=true&page=2", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: bodyPayload,
+      }),
+      ["groups", "G-GLUD"],
+      { env: PROXY_ENV, fetchImpl: fetchMock },
+    );
+
+    expect(response.status).toBe(200);
+    const [targetUrl, init] = fetchMock.mock.calls[0];
+    expect(targetUrl).toBe(
+      "https://api.internal.coworking.local/api/v1/groups/G-GLUD?includeInactive=true&page=2",
+    );
+    expect(init?.method).toBe("PATCH");
+    expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
+    expect(new TextDecoder().decode(init?.body as ArrayBuffer)).toBe(bodyPayload);
   });
 
   it("filtra headers hop-by-hop y bloquea Authorization en solicitud y respuesta", async () => {

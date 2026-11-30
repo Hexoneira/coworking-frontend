@@ -77,6 +77,9 @@ export async function forwardAuthToUpstream(params: {
     `${config.upstreamBasePath}/api/v1${resolveRoutePath(route)}`,
     config.upstreamOrigin,
   );
+  new URL(request.url).searchParams.forEach((value, key) => {
+    targetUrl.searchParams.append(key, value);
+  });
   if (targetUrl.origin !== config.upstreamOrigin) {
     return problemJsonResponse(
       createProblem({
@@ -93,7 +96,7 @@ export async function forwardAuthToUpstream(params: {
   const upstreamHeaders = buildUpstreamHeaders(request, requestId);
 
   let body: ArrayBuffer | undefined;
-  if (route.method === "POST") {
+  if (route.method === "POST" || route.method === "PATCH") {
     const contentType = request.headers.get("content-type");
     if (contentType) {
       upstreamHeaders.set("Content-Type", contentType);
