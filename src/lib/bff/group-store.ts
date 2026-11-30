@@ -146,6 +146,31 @@ export function getMembershipsForUser(userId: string): MembershipSummary[] {
   return memberships;
 }
 
+function findMembershipRecord(groupId: string, userId: string): MembershipRecord | null {
+  return groups.get(groupId)?.memberships.find((membership) => membership.userId === userId) ?? null;
+}
+
+function toMembership(record: MembershipRecord): Membership {
+  return {
+    userId: record.userId,
+    groupId: record.groupId,
+    groupRole: record.groupRole,
+    status: record.status,
+    period: record.period,
+    fechaIngreso: record.fechaIngreso,
+    fechaFin: record.fechaFin,
+  };
+}
+
+function syncPrimaryGroup(userId: string): void {
+  const user = users.get(userId);
+  if (!user) return;
+  const activeMembership = getMembershipsForUser(userId).find(
+    (membership) => membership.status === "ACTIVE",
+  );
+  user.primaryGroupId = activeMembership?.groupId ?? "";
+}
+
 export function listUsers(params: {
   query?: string;
   role?: User["globalRole"];
@@ -247,7 +272,7 @@ export function createGroup(
     ],
   };
   groups.set(id, { group, memberships: [membership] });
-  admin.primaryGroupId = id;
+  syncPrimaryGroup(admin.id);
   return group;
 }
 
@@ -257,6 +282,9 @@ export function updateGroup(
 ): Group | null {
   const record = groups.get(groupId);
   if (!record) return null;
+  if (payload.active === true && !record.group.active && record.group.adminCount < 1) {
+    throw new Error("LAST_GROUP_ADMIN_REQUIRED");
+  }
   if (payload.name !== undefined) record.group.name = payload.name.trim();
   if (payload.description !== undefined) record.group.description = payload.description.trim();
   if (payload.active !== undefined) record.group.active = payload.active;
@@ -267,23 +295,23 @@ export function listAdministrators(groupId: string, at?: string): GroupAdministr
   const record = groups.get(groupId);
   if (!record) return null;
   const timestamp = at ? Date.parse(at) : Date.now();
-  return record.memberships
-    .filter(
-      (membership) =>
-        membership.groupRole === "GROUP_ADMIN" &&
-        membership.status === "ACTIVE" &&
-        Date.parse(membership.fechaIngreso) <= timestamp &&
-        (membership.fechaFin === null || Date.parse(membership.fechaFin) > timestamp),
-    )
-    .map((membership) => {
-      const user = users.get(membership.userId);
-      return {
-        userId: membership.userId,
-        userName: user ? `${user.firstName} ${user.lastName}` : membership.userId,
-        groupRole: membership.groupRole,
-        since: membership.fechaIngreso,
-      };
-    });
+  return record.memberships.flatMap((membership) => {
+    const segment = membership.history.find(
+      (item) =>
+        item.groupRole === "GROUP_ADMIN" &&
+        item.status === "ACTIVE" &&
+        Date.parse(item.fechaIngreso) <= timestamp &&
+        (item.fechaFin === null || Date.parse(item.fechaFin) > timestamp),
+    );
+    if (!segment) return [];
+    const user = users.get(membership.userId);
+    return [{
+      userId: membership.userId,
+      userName: user ? `${user.firstName} ${user.lastName}` : membership.userId,
+      groupRole: segment.groupRole,
+      since: segment.fechaIngreso,
+    }];
+  });
 }
 
 export function listMemberships(
@@ -292,11 +320,14 @@ export function listMemberships(
 ): Membership[] | null {
   const record = groups.get(groupId);
   if (!record) return null;
-  return record.memberships.filter((membership) => !status || membership.status === status);
+  return record.memberships
+    .filter((membership) => !status || membership.status === status)
+    .map(toMembership);
 }
 
-export function getMembership(groupId: string, userId: string): MembershipRecord | null {
-  return groups.get(groupId)?.memberships.find((membership) => membership.userId === userId) ?? null;
+export function getMembership(groupId: string, userId: string): Membership | null {
+  const membership = findMembershipRecord(groupId, userId);
+  return membership ? toMembership(membership) : null;
 }
 
 function syncAdminCount(record: GroupRecord): void {
@@ -337,6 +368,8 @@ export function createMembership(
     fechaFin: null,
     history: [],
   };
+  const previous = membership.history[membership.history.length - 1];
+  if (previous && previous.fechaFin === null) previous.fechaFin = createdAt;
   Object.assign(membership, {
     groupRole: payload.groupRole,
     status: "ACTIVE",
@@ -352,9 +385,9 @@ export function createMembership(
     fechaFin: null,
   });
   if (!existing) record.memberships.push(membership);
-  user.primaryGroupId = groupId;
+  syncPrimaryGroup(user.id);
   syncAdminCount(record);
-  return membership;
+  return toMembership(membership);
 }
 
 export function updateMembership(
@@ -366,17 +399,21 @@ export function updateMembership(
   const membership = record?.memberships.find((item) => item.userId === userId);
   if (!record || !membership) return null;
 
-  const becomesAdmin = payload.groupRole === "GROUP_ADMIN";
-  const staysAdmin = membership.groupRole === "GROUP_ADMIN" && payload.groupRole === "GROUP_ADMIN" && payload.status === "ACTIVE";
-  if (becomesAdmin && !staysAdmin && record.group.adminCount >= 2) {
+  const wasActiveAdmin = membership.groupRole === "GROUP_ADMIN" && membership.status === "ACTIVE";
+  const staysActiveAdmin = wasActiveAdmin && payload.groupRole === "GROUP_ADMIN" && payload.status === "ACTIVE";
+  const becomesActiveAdmin = payload.groupRole === "GROUP_ADMIN" && payload.status === "ACTIVE";
+  if (becomesActiveAdmin && !staysActiveAdmin && record.group.adminCount >= 2) {
     throw new Error("GROUP_ADMIN_LIMIT_EXCEEDED");
   }
-  if (
-    membership.groupRole === "GROUP_ADMIN" &&
-    !staysAdmin &&
-    record.group.adminCount <= 1
-  ) {
+  if (wasActiveAdmin && !staysActiveAdmin && record.group.active && record.group.adminCount <= 1) {
     throw new Error("LAST_GROUP_ADMIN_REQUIRED");
+  }
+  if (
+    payload.status === "ACTIVE" &&
+    membership.status !== "ACTIVE" &&
+    getMembershipsForUser(userId).some((item) => item.status === "ACTIVE")
+  ) {
+    throw new Error("MULTIPLE_ACTIVE_MEMBERSHIPS");
   }
 
   const changedAt = nowIso();
@@ -396,14 +433,15 @@ export function updateMembership(
     fechaIngreso: changedAt,
     fechaFin: payload.status === "ENDED" ? changedAt : null,
   });
+  syncPrimaryGroup(userId);
   syncAdminCount(record);
-  return membership;
+  return toMembership(membership);
 }
 
 export function getMembershipHistory(
   groupId: string,
   userId: string,
 ): MembershipHistorySegment[] | null {
-  const membership = getMembership(groupId, userId);
+  const membership = findMembershipRecord(groupId, userId);
   return membership ? membership.history : null;
 }

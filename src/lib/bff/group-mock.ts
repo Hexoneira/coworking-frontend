@@ -147,7 +147,7 @@ export async function handleGroupMock(params: {
 
     if (route.path === "/users/{userId}" && route.method === "GET") {
       const userId = route.params.userId ?? "";
-      if (!isGlobalAdmin(actor) && actor.user.id !== userId) {
+      if (!isStaff(actor) && actor.user.id !== userId) {
         return problem(403, "PERMISSION_DENIED", "Solo puedes consultar tu propio usuario", instance, requestId);
       }
       const user = getUser(userId);
@@ -219,7 +219,7 @@ export async function handleGroupMock(params: {
     if (route.path === "/groups/{groupId}/memberships/{userId}" && route.method === "GET") {
       const groupId = route.params.groupId ?? "";
       const userId = route.params.userId ?? "";
-      if (!canManageGroup(actor, groupId) && actor.user.id !== userId) {
+      if (!canManageGroup(actor, groupId) && !isStaff(actor) && actor.user.id !== userId) {
         return problem(403, "PERMISSION_DENIED", "Solo puedes consultar tu propia membresía", instance, requestId);
       }
       const membership = getMembership(groupId, userId);
@@ -241,7 +241,7 @@ export async function handleGroupMock(params: {
     if (route.path === "/groups/{groupId}/memberships/{userId}/history") {
       const groupId = route.params.groupId ?? "";
       const userId = route.params.userId ?? "";
-      if (!canManageGroup(actor, groupId) && actor.user.id !== userId) {
+      if (!canManageGroup(actor, groupId) && !isStaff(actor) && actor.user.id !== userId) {
         return problem(403, "PERMISSION_DENIED", "Solo puedes consultar tu propio historial", instance, requestId);
       }
       const history = getMembershipHistory(groupId, userId);

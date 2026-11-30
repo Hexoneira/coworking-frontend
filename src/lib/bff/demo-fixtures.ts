@@ -85,7 +85,7 @@ export const DEMO_USERS: Record<
       lastName: "Mora",
       email: "dmora@udistrital.edu.co",
       globalRole: "MEMBER",
-      primaryGroupId: "G-GLUD",
+      primaryGroupId: "",
       active: true,
       createdAt: "2026-11-27T14:30:00Z",
     },

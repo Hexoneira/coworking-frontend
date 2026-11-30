@@ -23,7 +23,14 @@ export function MembersPage() {
     (membership) => membership.groupRole === "GROUP_ADMIN" && membership.status === "ACTIVE",
   );
   const groupId = adminMembership?.groupId;
-  const { users, groups } = useGroupDirectory();
+  const isGlobalAdmin = session.user.globalRole === "GLOBAL_ADMIN";
+  const {
+    users,
+    groups,
+    isLoading: isDirectoryLoading,
+    error: directoryError,
+    reload: reloadDirectory,
+  } = useGroupDirectory(isGlobalAdmin);
   const { memberships, administrators, isLoading, error, reload } = useGroupMemberships(groupId);
   const [query, setQuery] = useState("");
 
@@ -32,14 +39,31 @@ export function MembersPage() {
     return null;
   }
 
-  if (isLoading) return <LoadingState title="Consultando miembros" />;
-  if (error) return <ErrorState title={error.title} description={error.description} code={error.code} onRetry={reload} />;
+  if (isLoading || isDirectoryLoading) return <LoadingState title="Consultando miembros" />;
+  const currentError = error ?? directoryError;
+  if (currentError) {
+    return (
+      <ErrorState
+        title={currentError.title}
+        description={currentError.description}
+        code={currentError.code}
+        onRetry={() => {
+          reload();
+          reloadDirectory();
+        }}
+      />
+    );
+  }
 
   const groupName = groups.find((group) => group.id === groupId)?.name ?? adminMembership.groupName;
   const activeCount = memberships.filter((membership) => membership.status === "ACTIVE").length;
+  const getMemberName = (userId: string): string | undefined => {
+    const user = users.find((item) => item.id === userId);
+    if (user) return `${user.firstName} ${user.lastName}`;
+    return administrators.find((admin) => admin.userId === userId)?.userName;
+  };
   const filtered = memberships.filter((membership) => {
-    const user = users.find((item) => item.id === membership.userId);
-    const haystack = `${user?.firstName ?? ""} ${user?.lastName ?? ""} ${membership.userId}`.toLocaleLowerCase("es");
+    const haystack = `${getMemberName(membership.userId) ?? ""} ${membership.userId}`.toLocaleLowerCase("es");
     return haystack.includes(query.trim().toLocaleLowerCase("es"));
   });
 
@@ -86,12 +110,12 @@ export function MembersPage() {
               </thead>
               <tbody>
                 {filtered.map((membership) => {
-                  const user = users.find((item) => item.id === membership.userId);
+                  const memberName = getMemberName(membership.userId);
                   return (
                     <tr key={`${membership.groupId}-${membership.userId}`} className="border-b border-cud-border/70 last:border-0">
                       <th scope="row" className="px-2 py-4">
                         <span className="block font-medium text-cud-text">
-                          {user ? `${user.firstName} ${user.lastName}` : membership.userId}
+                          {memberName ?? membership.userId}
                         </span>
                         <span className="mt-1 block font-mono text-xs text-cud-text-muted">{membership.userId}</span>
                       </th>

@@ -1,7 +1,7 @@
 import type { components } from "@/lib/api/schema";
 import type { AllowedAuthPath, AllowedMethod, RouteParams } from "./allowlist";
 import { DEMO_USERS } from "./demo-fixtures";
-import { getMembershipsForUser } from "./group-store";
+import { getMembershipsForUser, getUser } from "./group-store";
 import { createProblem, problemJsonResponse } from "./problem-response";
 
 type LoginRequest = components["schemas"]["LoginRequest"];
@@ -41,7 +41,11 @@ export function getMockSession(cookieHeader: string | null): MockSession | null 
   const sessionId = readCookie(cookieHeader, SESSION_COOKIE);
   const session = sessionId ? sessions.get(sessionId) : undefined;
   return session
-    ? { ...session, memberships: getMembershipsForUser(session.user.id) }
+    ? {
+        ...session,
+        user: getUser(session.user.id) ?? session.user,
+        memberships: getMembershipsForUser(session.user.id),
+      }
     : null;
 }
 
@@ -137,17 +141,18 @@ async function handleMockLogin(
 
   const sessionId = `sess_${crypto.randomUUID()}`;
   const csrfToken = `csrf_${crypto.randomUUID()}`;
+  const user = getUser(demo.user.id) ?? demo.user;
   sessions.set(sessionId, {
-    user: demo.user,
-    memberships: getMembershipsForUser(demo.user.id),
+    user,
+    memberships: getMembershipsForUser(user.id),
     requiresPasswordChange: demo.requiresPasswordChange,
     csrfToken,
     password: expectedPassword,
   });
 
   const payload: LoginResponse = {
-    user: demo.user,
-    memberships: getMembershipsForUser(demo.user.id),
+    user,
+    memberships: getMembershipsForUser(user.id),
     requiresPasswordChange: demo.requiresPasswordChange,
     csrfToken,
   };
@@ -166,7 +171,7 @@ async function handleMockLogin(
 
 function handleMockSession(session: MockSession, requestId: string): Response {
   const payload: SessionResponse = {
-    user: session.user,
+    user: getUser(session.user.id) ?? session.user,
     memberships: getMembershipsForUser(session.user.id),
     requiresPasswordChange: session.requiresPasswordChange,
     csrfToken: session.csrfToken,

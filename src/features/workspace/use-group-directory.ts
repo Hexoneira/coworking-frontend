@@ -14,17 +14,18 @@ export interface GroupDirectory {
   reload: () => void;
 }
 
-export function useGroupDirectory(): GroupDirectory {
+export function useGroupDirectory(enabled = true): GroupDirectory {
   const [attempt, setAttempt] = useState(0);
   const [users, setUsers] = useState<User[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [membershipsByGroup, setMembershipsByGroup] = useState<Record<string, Membership[]>>({});
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState<AuthErrorView | null>(null);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     let active = true;
 
@@ -62,7 +63,14 @@ export function useGroupDirectory(): GroupDirectory {
       active = false;
       controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
 
-  return { users, groups, membershipsByGroup, isLoading, error, reload };
+  return {
+    users: enabled ? users : [],
+    groups: enabled ? groups : [],
+    membershipsByGroup: enabled ? membershipsByGroup : {},
+    isLoading: enabled ? isLoading : false,
+    error: enabled ? error : null,
+    reload,
+  };
 }

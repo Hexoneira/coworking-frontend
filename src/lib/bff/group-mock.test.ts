@@ -56,8 +56,11 @@ function groupRequest(
   params: RouteParams,
   session: { cookie: string; csrf: string },
   body?: unknown,
+  query?: Record<string, string>,
 ): Request {
-  return new Request(`http://localhost:3000/api/v1${path}`, {
+  const url = new URL(`http://localhost:3000/api/v1${path}`);
+  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
+  return new Request(url, {
     method,
     headers: {
       Cookie: session.cookie,
@@ -196,7 +199,7 @@ describe("group directory", () => {
 
   it("conserva historial y actualiza el rol de la sesión al cambiarlo", async () => {
     const session = await login("1000000001", "temporal-admin-2026");
-    await handleGroupMock({
+    const promoted = await handleGroupMock({
       request: groupRequest("/groups/{groupId}/memberships/{userId}", "PATCH", { groupId: "G-GLUD", userId: "U001" }, session, {
         groupRole: "GROUP_ADMIN",
         status: "ACTIVE",
@@ -206,6 +209,29 @@ describe("group directory", () => {
       route: { path: "/groups/{groupId}/memberships/{userId}", method: "PATCH", params: { groupId: "G-GLUD", userId: "U001" } },
       requestId: "req_history_role",
     });
+    expect(promoted.status).toBe(200);
+    expect(await promoted.json()).not.toHaveProperty("history");
+
+    const historicalAdmins = await handleGroupMock({
+      request: groupRequest(
+        "/groups/{groupId}/administrators",
+        "GET",
+        { groupId: "G-GLUD" },
+        session,
+        undefined,
+        { at: "2026-01-16T08:00:00Z" },
+      ),
+      route: { path: "/groups/{groupId}/administrators", method: "GET", params: { groupId: "G-GLUD" } },
+      requestId: "req_historical_admins",
+    });
+    const currentAdmins = await handleGroupMock({
+      request: groupRequest("/groups/{groupId}/administrators", "GET", { groupId: "G-GLUD" }, session),
+      route: { path: "/groups/{groupId}/administrators", method: "GET", params: { groupId: "G-GLUD" } },
+      requestId: "req_current_admins",
+    });
+    expect(((await historicalAdmins.json()) as { userId: string }[]).map((admin) => admin.userId)).toEqual(["U002"]);
+    expect(((await currentAdmins.json()) as { userId: string }[]).map((admin) => admin.userId)).toEqual(["U001", "U002"]);
+
     const history = await handleGroupMock({
       request: groupRequest("/groups/{groupId}/memberships/{userId}/history", "GET", { groupId: "G-GLUD", userId: "U001" }, session),
       route: { path: "/groups/{groupId}/memberships/{userId}/history", method: "GET", params: { groupId: "G-GLUD", userId: "U001" } },
@@ -214,7 +240,46 @@ describe("group directory", () => {
     expect(history.status).toBe(200);
     expect((await history.json()).length).toBeGreaterThanOrEqual(2);
 
-    const current = getMockSession(session.cookie);
-    expect(current?.memberships[0].groupRole).toBe("GROUP_ADMIN");
+    const memberSession = await login("20232020172", "clave-temporal-segura");
+    const current = getMockSession(memberSession.cookie);
+    expect(current?.memberships.find((membership) => membership.groupId === "G-GLUD")?.groupRole).toBe("GROUP_ADMIN");
+  });
+
+  it("rechaza reactivar una membresía cuando ya existe otra activa", async () => {
+    const session = await login("1000000001", "temporal-admin-2026");
+    const suspended = await handleGroupMock({
+      request: groupRequest("/groups/{groupId}/memberships/{userId}", "PATCH", { groupId: "G-GLUD", userId: "U001" }, session, {
+        groupRole: "MEMBER",
+        status: "SUSPENDED",
+        reason: "Suspensión temporal",
+      }),
+      route: { path: "/groups/{groupId}/memberships/{userId}", method: "PATCH", params: { groupId: "G-GLUD", userId: "U001" } },
+      requestId: "req_suspend_member",
+    });
+    expect(suspended.status).toBe(200);
+
+    const created = await handleGroupMock({
+      request: groupRequest("/groups/{groupId}/memberships", "POST", { groupId: "G-AZUL" }, session, {
+        userId: "U001",
+        groupRole: "MEMBER",
+        period: "2026-3",
+      }),
+      route: { path: "/groups/{groupId}/memberships", method: "POST", params: { groupId: "G-AZUL" } },
+      requestId: "req_other_active_membership",
+    });
+    expect(created.status).toBe(201);
+    expect(await created.json()).not.toHaveProperty("history");
+
+    const reactivated = await handleGroupMock({
+      request: groupRequest("/groups/{groupId}/memberships/{userId}", "PATCH", { groupId: "G-GLUD", userId: "U001" }, session, {
+        groupRole: "MEMBER",
+        status: "ACTIVE",
+        reason: "Reactivación",
+      }),
+      route: { path: "/groups/{groupId}/memberships/{userId}", method: "PATCH", params: { groupId: "G-GLUD", userId: "U001" } },
+      requestId: "req_duplicate_active_membership",
+    });
+    expect(reactivated.status).toBe(409);
+    expect((await reactivated.json()).code).toBe("MULTIPLE_ACTIVE_MEMBERSHIPS");
   });
 });
