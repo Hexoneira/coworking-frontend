@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/features/workspace/workspace-page";
+import { MembersPage } from "@/features/workspace/members-page";
 
 export default function MembersRoute() {
-  return <WorkspacePage section="miembros" />;
+  return <MembersPage />;
 }

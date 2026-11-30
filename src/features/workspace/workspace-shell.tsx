@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { BrandLogo } from "./brand-logo";
 import { getWorkspaceRoleLabel } from "./role-label";
 import { useLogout } from "@/features/auth/use-logout";
-import { WORKSPACE_NAV } from "./demo-data";
+import { WORKSPACE_ADMIN_NAV, WORKSPACE_NAV } from "./demo-data";
 import { MorphingDialog } from "./morphing-dialog";
 import { isWorkspaceAdministrator } from "./routing";
 import { useWorkspaceSession } from "./workspace-session-provider";
@@ -29,7 +29,11 @@ function WorkspaceNavigation({
 }: Readonly<{ onNavigate?: () => void }>) {
   const pathname = usePathname();
   const { session } = useWorkspaceSession();
-  const navigation = isWorkspaceAdministrator(session) ? WORKSPACE_NAV : [];
+  const navigation = isWorkspaceAdministrator(session)
+    ? session.user.globalRole === "GLOBAL_ADMIN"
+      ? WORKSPACE_ADMIN_NAV
+      : WORKSPACE_NAV
+    : [];
 
   return (
     <nav aria-label="Espacio de trabajo" className="space-y-1">
@@ -47,6 +51,11 @@ function WorkspaceNavigation({
             {index === 4 ? (
               <p className="mb-2 mt-7 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted">
                 GESTIÓN
+              </p>
+            ) : null}
+            {index === 6 ? (
+              <p className="mb-2 mt-7 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted">
+                ADMINISTRACIÓN GLOBAL
               </p>
             ) : null}
             <Link

@@ -1,5 +1,7 @@
 import type { components } from "@/lib/api/schema";
-import type { AllowedAuthPath, AllowedMethod } from "./allowlist";
+import type { AllowedAuthPath, AllowedMethod, RouteParams } from "./allowlist";
+import { DEMO_USERS } from "./demo-fixtures";
+import { getMembershipsForUser, getUser } from "./group-store";
 import { createProblem, problemJsonResponse } from "./problem-response";
 
 type LoginRequest = components["schemas"]["LoginRequest"];
@@ -19,59 +21,6 @@ interface MockSession {
   password: string;
 }
 
-const DEMO_USERS: Record<
-  string,
-  {
-    requiresPasswordChange: boolean;
-    user: SessionResponse["user"];
-    memberships: SessionResponse["memberships"];
-  }
-> = {
-  "20232020172": {
-    requiresPasswordChange: false,
-    user: {
-      id: "U001",
-      documentNumber: "20232020172",
-      firstName: "Valentina",
-      lastName: "Rojas",
-      email: "vrojas@udistrital.edu.co",
-      globalRole: "MEMBER",
-      primaryGroupId: "G-GLUD",
-      active: true,
-      createdAt: "2026-11-27T14:30:00Z",
-    },
-    memberships: [
-      {
-        groupId: "G-GLUD",
-        groupName: "GLUD",
-        groupRole: "MEMBER",
-        status: "ACTIVE",
-      },
-    ],
-  },
-  "1000000001": {
-    requiresPasswordChange: true,
-    user: {
-      id: "U002",
-      documentNumber: "1000000001",
-      firstName: "Camilo",
-      lastName: "Méndez",
-      email: "cmendez@udistrital.edu.co",
-      globalRole: "GLOBAL_ADMIN",
-      primaryGroupId: "G-GLUD",
-      active: true,
-      createdAt: "2026-11-27T14:30:00Z",
-    },
-    memberships: [
-      {
-        groupId: "G-GLUD",
-        groupName: "GLUD",
-        groupRole: "GROUP_ADMIN",
-        status: "ACTIVE",
-      },
-    ],
-  },
-};
 
 function getDemoPassword(documentNumber: string): string | undefined {
   if (documentNumber === "20232020172") {
@@ -80,10 +29,25 @@ function getDemoPassword(documentNumber: string): string | undefined {
   if (documentNumber === "1000000001") {
     return process.env.MOCK_ADMIN_PASSWORD;
   }
+  if (documentNumber === "1000000002") {
+    return process.env.MOCK_GROUP_ADMIN_PASSWORD;
+  }
   return undefined;
 }
 
 const sessions = new Map<string, MockSession>();
+
+export function getMockSession(cookieHeader: string | null): MockSession | null {
+  const sessionId = readCookie(cookieHeader, SESSION_COOKIE);
+  const session = sessionId ? sessions.get(sessionId) : undefined;
+  return session
+    ? {
+        ...session,
+        user: getUser(session.user.id) ?? session.user,
+        memberships: getMembershipsForUser(session.user.id),
+      }
+    : null;
+}
 
 export function resetAuthMockSessions(): void {
   sessions.clear();
@@ -177,17 +141,18 @@ async function handleMockLogin(
 
   const sessionId = `sess_${crypto.randomUUID()}`;
   const csrfToken = `csrf_${crypto.randomUUID()}`;
+  const user = getUser(demo.user.id) ?? demo.user;
   sessions.set(sessionId, {
-    user: demo.user,
-    memberships: demo.memberships,
+    user,
+    memberships: getMembershipsForUser(user.id),
     requiresPasswordChange: demo.requiresPasswordChange,
     csrfToken,
     password: expectedPassword,
   });
 
   const payload: LoginResponse = {
-    user: demo.user,
-    memberships: demo.memberships,
+    user,
+    memberships: getMembershipsForUser(user.id),
     requiresPasswordChange: demo.requiresPasswordChange,
     csrfToken,
   };
@@ -206,8 +171,8 @@ async function handleMockLogin(
 
 function handleMockSession(session: MockSession, requestId: string): Response {
   const payload: SessionResponse = {
-    user: session.user,
-    memberships: session.memberships,
+    user: getUser(session.user.id) ?? session.user,
+    memberships: getMembershipsForUser(session.user.id),
     requiresPasswordChange: session.requiresPasswordChange,
     csrfToken: session.csrfToken,
   };
@@ -333,7 +298,7 @@ async function handleMockChangePassword(
 
 export async function handleAuthMock(params: {
   request: Request;
-  route: { path: AllowedAuthPath; method: AllowedMethod };
+  route: { path: AllowedAuthPath; method: AllowedMethod; params?: RouteParams };
   requestId: string;
 }): Promise<Response> {
   const { request, route, requestId } = params;
