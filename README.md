@@ -99,10 +99,10 @@ La interfaz de login y cambio de contraseña usa estos hooks y servicios. Incluy
 - `src/components/ui/`: primitivas de botones, campos y tarjetas.
 - `src/components/shared/`: estados compartidos, badges y selector de tema.
 - `src/lib/api/`: esquema generado, cliente HTTP, idempotencia y errores.
-- `src/lib/bff/`: configuración en runtime, allowlist, proxy de autenticación y mocks dinámicos de dev/test.
+- `src/lib/bff/`: configuración en runtime, allowlist, proxy y mocks de autenticación, usuarios y grupos.
 - `src/features/auth/`: esquemas, servicios, hooks y navegación de autenticación.
 - `src/features/auth/components/`: presentación responsive de login y cambio de contraseña.
-- `src/features/workspace/`: carnet digital de muestra, navegación de sesión y vistas operativas ilustrativas.
+- `src/features/workspace/`: carnet digital de muestra, navegación de sesión, directorio real de usuarios/grupos y vistas operativas ilustrativas.
 - `src/proxy.ts`: primera barrera de navegación por presencia de cookie.
 - `public/brand/`: logotipos y favicon oficiales del manual de marca.
 - `docs/adr/`: decisiones de arquitectura.
@@ -130,10 +130,11 @@ El contrato funcional de backend se mantiene fuera de este repositorio, en `../c
 - Cliente OpenAPI tipado con pruebas unitarias de transporte y errores.
 - BFF de autenticación bajo `/api/v1/auth/*` con allowlist, validación de configuración en runtime y mocks dinámicos solo para desarrollo/test.
 - Base headless e interfaz responsive de autenticación con pruebas unitarias y barrera inicial `proxy.ts`.
+- Directorio real de usuarios y grupos con superadmin, creación de grupo, administradores y membresías.
 - Carnet digital con QR de demostración no válido, resumen, inventario, miembros, invitados, convivencia y solicitudes con datos no persistentes.
 - CI para instalación, peers, lint, typegen, typecheck, pruebas unitarias y build.
 - La raíz dirige a la vista inicial de la sesión; las rutas operativas requieren una sesión válida y rol administrativo. La protección real de datos corresponde al backend.
-- Las vistas operativas no consultan ni modifican datos de dominio: el BFF conserva su allowlist de autenticación.
+- Las vistas de grupos, usuarios y miembros consultan el directorio mock. Las demás vistas operativas siguen siendo demostraciones no persistentes.
 - Sin pruebas E2E visuales, Docker ni despliegue configurado.
 
 ## Autor
