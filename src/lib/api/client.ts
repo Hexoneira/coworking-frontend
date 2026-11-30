@@ -192,9 +192,9 @@ export function createApiClient(config: ApiClientConfig = {}) {
 
   function getCsrfToken(): string | null {
     return (
-      memoryCsrfToken ??
       config.getCsrfToken?.() ??
-      readCookieFromDocument(csrfCookieName)
+      readCookieFromDocument(csrfCookieName) ??
+      memoryCsrfToken
     );
   }
 

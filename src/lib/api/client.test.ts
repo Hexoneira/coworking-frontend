@@ -126,6 +126,23 @@ describe("createApiClient", () => {
     expect(client.getCsrfToken()).toBeNull();
   });
 
+  it("prioriza el CSRF vigente de la cookie sobre una copia anterior en memoria", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse(undefined, { status: 204 }),
+    );
+    const client = createApiClient({
+      fetchImpl: fetchMock,
+      getCsrfToken: () => "csrf_cookie_vigente",
+    });
+    client.setCsrfToken("csrf_memoria_anterior");
+
+    await client.post("/auth/logout");
+
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get("X-CSRF-Token"),
+    ).toBe("csrf_cookie_vigente");
+  });
+
   it("reutiliza Idempotency-Key en reintentos transitorios y la renueva solo para una intención nueva", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
