@@ -50,6 +50,35 @@ function canViewIncident(actor: MockActor, incident: Incident): boolean {
   return false;
 }
 
+function transitionIncident(params: {
+  incidentId: string;
+  expectedStatus: Incident["status"][];
+  nextStatus: Incident["status"];
+  notes: string;
+  sanctionEndsAt?: string | null;
+  instance: string;
+  requestId: string;
+}): Incident | Response {
+  const incident = getIncidentRecord(params.incidentId);
+  if (!incident) return problem(404, "NOT_FOUND", "Incidente no encontrado", params.instance, params.requestId);
+  if (!params.expectedStatus.includes(incident.status)) {
+    return problem(409, "INVALID_INCIDENT_STATE", "La transición no es válida para el estado actual", params.instance, params.requestId);
+  }
+  if (!params.notes.trim()) {
+    return problem(400, "VALIDATION_ERROR", "Las notas son obligatorias", params.instance, params.requestId);
+  }
+  if (params.nextStatus === "ACTIVE" && params.sanctionEndsAt !== null && params.sanctionEndsAt !== undefined) {
+    if (new Date(params.sanctionEndsAt) <= new Date()) {
+      return problem(422, "VALIDATION_ERROR", "sanctionEndsAt debe ser futuro o nulo", params.instance, params.requestId);
+    }
+  }
+  return saveIncidentRecord({
+    ...incident,
+    status: params.nextStatus,
+    sanctionEndsAt: params.sanctionEndsAt ?? null,
+  });
+}
+
 export async function handleIncidentMock(params: {
   request: Request;
   route: IncidentRoute;
@@ -205,42 +234,17 @@ export async function handleIncidentMock(params: {
         return problem(403, "PERMISSION_DENIED", "Solo administración global puede activar amonestaciones", instance, requestId);
       }
 
-      const incidentId = route.params.incidentId ?? "";
-      const incident = getIncidentRecord(incidentId);
-      if (!incident) return problem(404, "NOT_FOUND", "Incidente no encontrado", instance, requestId);
-
-      if (incident.status === "ACTIVE") {
-        return problem(409, "INVALID_INCIDENT_STATE", "El incidente ya tiene una amonestación activa", instance, requestId);
-      }
-
-      if (incident.status !== "UNDER_REVIEW") {
-        return problem(409, "INVALID_INCIDENT_STATE", "Solo incidentes en revisión pueden activarse", instance, requestId);
-      }
-
       const body = await parseBody(request);
-      const sanctionEndsAt = body.sanctionEndsAt as string | null | undefined;
-      const notes = body.notes as string;
-
-      if (!notes?.trim()) {
-        return problem(400, "VALIDATION_ERROR", "Las notas son obligatorias", instance, requestId);
-      }
-
-      if (sanctionEndsAt !== null && sanctionEndsAt !== undefined) {
-        const endDate = new Date(sanctionEndsAt);
-        const now = new Date();
-        if (endDate <= now) {
-          return problem(422, "VALIDATION_ERROR", "sanctionEndsAt debe ser futuro o nulo para sanción indefinida", instance, requestId);
-        }
-      }
-
-      const updated: Incident = {
-        ...incident,
-        status: "ACTIVE",
-        sanctionEndsAt: sanctionEndsAt ?? null,
-      };
-
-      saveIncidentRecord(updated);
-
+      const updated = transitionIncident({
+        incidentId: route.params.incidentId ?? "",
+        expectedStatus: ["UNDER_REVIEW"],
+        nextStatus: "ACTIVE",
+        notes: (body.notes as string) ?? "",
+        sanctionEndsAt: body.sanctionEndsAt as string | null | undefined,
+        instance,
+        requestId,
+      });
+      if (updated instanceof Response) return updated;
       return jsonNoStore(updated, 200, requestId);
     }
 
@@ -249,29 +253,17 @@ export async function handleIncidentMock(params: {
         return problem(403, "PERMISSION_DENIED", "Solo administración global puede saldar amonestaciones", instance, requestId);
       }
 
-      const incidentId = route.params.incidentId ?? "";
-      const incident = getIncidentRecord(incidentId);
-      if (!incident) return problem(404, "NOT_FOUND", "Incidente no encontrado", instance, requestId);
-
-      if (incident.status !== "ACTIVE") {
-        return problem(409, "INVALID_INCIDENT_STATE", "El incidente no tiene una amonestación activa", instance, requestId);
-      }
-
       const body = await parseBody(request);
-      const notes = body.notes as string;
-
-      if (!notes?.trim()) {
-        return problem(400, "VALIDATION_ERROR", "Las notas son obligatorias", instance, requestId);
-      }
-
-      const updated: Incident = {
-        ...incident,
-        status: "SETTLED",
+      const updated = transitionIncident({
+        incidentId: route.params.incidentId ?? "",
+        expectedStatus: ["ACTIVE"],
+        nextStatus: "SETTLED",
+        notes: (body.notes as string) ?? "",
         sanctionEndsAt: new Date().toISOString(),
-      };
-
-      saveIncidentRecord(updated);
-
+        instance,
+        requestId,
+      });
+      if (updated instanceof Response) return updated;
       return jsonNoStore(updated, 200, requestId);
     }
 
@@ -280,29 +272,17 @@ export async function handleIncidentMock(params: {
         return problem(403, "PERMISSION_DENIED", "Solo administración global puede anular amonestaciones", instance, requestId);
       }
 
-      const incidentId = route.params.incidentId ?? "";
-      const incident = getIncidentRecord(incidentId);
-      if (!incident) return problem(404, "NOT_FOUND", "Incidente no encontrado", instance, requestId);
-
-      if (incident.status !== "ACTIVE") {
-        return problem(409, "INVALID_INCIDENT_STATE", "El incidente no tiene una amonestación activa", instance, requestId);
-      }
-
       const body = await parseBody(request);
-      const notes = body.notes as string;
-
-      if (!notes?.trim()) {
-        return problem(400, "VALIDATION_ERROR", "Las notas son obligatorias", instance, requestId);
-      }
-
-      const updated: Incident = {
-        ...incident,
-        status: "ANNULLED",
+      const updated = transitionIncident({
+        incidentId: route.params.incidentId ?? "",
+        expectedStatus: ["ACTIVE"],
+        nextStatus: "ANNULLED",
+        notes: (body.notes as string) ?? "",
         sanctionEndsAt: new Date().toISOString(),
-      };
-
-      saveIncidentRecord(updated);
-
+        instance,
+        requestId,
+      });
+      if (updated instanceof Response) return updated;
       return jsonNoStore(updated, 200, requestId);
     }
 
