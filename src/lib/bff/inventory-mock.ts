@@ -171,7 +171,7 @@ export async function handleInventoryMock(params: {
         capacity,
         usageMode: payload.usageMode ?? current.usageMode,
         operationalStatus: payload.operationalStatus ?? current.operationalStatus,
-        locationId: payload.locationId ?? current.locationId,
+        locationId: current.locationId,
       });
       return jsonNoStore(space, 200, requestId);
     }

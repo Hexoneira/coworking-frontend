@@ -158,9 +158,9 @@ export function reviewReservationRecord(
   reservationId: string,
   decision: "APPROVE" | "REJECT",
   reviewerId: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _notes: string,
 ): Reservation {
+  void _notes;
   const reservation = reservations.get(reservationId);
   if (!reservation) throw new Error("RESERVATION_NOT_FOUND");
   if (reservation.status !== "PENDING") throw new Error("INVALID_RESERVATION_STATE");

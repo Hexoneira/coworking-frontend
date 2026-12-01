@@ -6,6 +6,7 @@ import { resetInventoryMockState } from "./inventory-store";
 import { resetSpatialMockState } from "./spatial-store";
 import { resetIncidentMockState } from "./incident-store";
 import { resetMockIdempotency } from "./mock-idempotency";
+import { resetGroupMockState } from "./group-store";
 import type { AllowedAuthPath, AllowedMethod, RouteParams } from "./allowlist";
 import type { components } from "@/lib/api/schema";
 
@@ -13,6 +14,8 @@ const MOCK_ENV = {
   NODE_ENV: "test",
   API_MODE: "mock",
 } as unknown as NodeJS.ProcessEnv;
+
+const loginPasswords = new Map<string, string>();
 
 function cookieHeaderFrom(response: Response): string {
   return response.headers
@@ -22,11 +25,12 @@ function cookieHeaderFrom(response: Response): string {
 }
 
 async function login(documentNumber: string, password: string): Promise<{ cookie: string; csrf: string }> {
+  const effectivePassword = loginPasswords.get(documentNumber) ?? password;
   const response = await handleAuthBffRequest(
     new Request("http://localhost:3000/api/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ documentNumber, password }),
+      body: JSON.stringify({ documentNumber, password: effectivePassword }),
     }),
     ["auth", "login"],
     { env: MOCK_ENV },
@@ -43,13 +47,14 @@ async function login(documentNumber: string, password: string): Promise<{ cookie
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          currentPassword: password,
+          currentPassword: effectivePassword,
           newPassword: "nueva-clave-segura-2026",
         }),
       }),
       ["auth", "change-password"],
       { env: MOCK_ENV },
     );
+    loginPasswords.set(documentNumber, "nueva-clave-segura-2026");
   }
   return { cookie, csrf: payload.csrfToken };
 }
@@ -85,8 +90,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  loginPasswords.clear();
   resetAuthMockSessions();
   resetInventoryMockState();
+  resetGroupMockState();
   resetSpatialMockState();
   resetIncidentMockState();
   resetMockIdempotency();
@@ -385,7 +392,7 @@ describe("loans", () => {
     });
     expect(response.status).toBe(200);
     const data = await response.json();
-    expect(data.items.every((l) => l.borrowerId === "U001")).toBe(true);
+    expect(data.items.every((l: components["schemas"]["Loan"]) => l.borrowerId === "U001")).toBe(true);
   });
 
   it("lista préstamos de objetos de su grupo como admin de grupo", async () => {
@@ -397,7 +404,7 @@ describe("loans", () => {
     });
     expect(response.status).toBe(200);
     const data = await response.json();
-    expect(data.items.every((l) => l.ownerGroupId === "G-AZUL")).toBe(true);
+    expect(data.items.every((l: components["schemas"]["Loan"]) => l.ownerGroupId === "G-AZUL")).toBe(true);
   });
 
   it("crea préstamo interno cuando el grupo coincide", async () => {
@@ -646,7 +653,7 @@ describe("loans", () => {
     });
     expect(response.status).toBe(200);
     const data = await response.json() as { items: components["schemas"]["Loan"][] };
-    expect(data.items.every((l) => l.borrowerId === "U001")).toBe(true);
+    expect(data.items.every((l: components["schemas"]["Loan"]) => l.borrowerId === "U001")).toBe(true);
   });
 });
 

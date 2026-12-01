@@ -105,34 +105,68 @@ export async function handleAuthBffRequest(
       );
     }
 
+    const route = {
+      path: routeMatch.path,
+      method: routeMatch.method,
+      params: routeMatch.params,
+    };
+
     if (routeMatch.path.startsWith("/health/")) {
       const { handleHealthMock } = await import("./health-mock");
-      return handleHealthMock({
-        route: { path: routeMatch.path, method: routeMatch.method, params: routeMatch.params },
-        requestId,
-      });
-    }
-
-    if (routeMatch.path.startsWith("/users") || routeMatch.path.startsWith("/groups")) {
-      const { handleGroupMock } = await import("./group-mock");
-      return handleGroupMock({
-        request,
-        route: {
-          path: routeMatch.path,
-          method: routeMatch.method,
-          params: routeMatch.params,
-        },
-        requestId,
-      });
+      return handleHealthMock({ route, requestId });
     }
 
     if (routeMatch.path.startsWith("/auth/")) {
       const { handleAuthMock } = await import("./auth-mock");
-      return handleAuthMock({
-        request,
-        route: { path: routeMatch.path, method: routeMatch.method, params: routeMatch.params },
-        requestId,
-      });
+      return handleAuthMock({ request, route, requestId });
+    }
+
+    if (
+      routeMatch.path.startsWith("/categories") ||
+      routeMatch.path.startsWith("/objects") ||
+      routeMatch.path.startsWith("/loans") ||
+      routeMatch.path === "/users/me/loans" ||
+      routeMatch.path === "/groups/{groupId}/objects" ||
+      (routeMatch.path.startsWith("/spaces") && routeMatch.path !== "/spaces/availability")
+    ) {
+      const { handleInventoryMock } = await import("./inventory-mock");
+      return handleInventoryMock({ request, route, requestId });
+    }
+
+    if (
+      routeMatch.path === "/spaces/availability" ||
+      routeMatch.path.startsWith("/reservations") ||
+      routeMatch.path === "/users/me/reservations"
+    ) {
+      const { handleReservationMock } = await import("./reservation-mock");
+      return handleReservationMock({ request, route, requestId });
+    }
+
+    if (
+      routeMatch.path.startsWith("/invitations") ||
+      routeMatch.path.startsWith("/guest-pass") ||
+      routeMatch.path.startsWith("/access-events") ||
+      routeMatch.path === "/users/me/invitations" ||
+      routeMatch.path === "/users/me/access-credential" ||
+      routeMatch.path === "/users/me/access-events"
+    ) {
+      const { handleAccessMock } = await import("./access-mock");
+      return handleAccessMock({ request, route, requestId });
+    }
+
+    if (routeMatch.path.startsWith("/incidents") || routeMatch.path === "/users/me/incidents") {
+      const { handleIncidentMock } = await import("./incident-mock");
+      return handleIncidentMock({ request, route, requestId });
+    }
+
+    if (routeMatch.path.startsWith("/reports/") || routeMatch.path === "/groups/{groupId}/reports/external-loans") {
+      const { handleReportMock } = await import("./report-mock");
+      return handleReportMock({ request, route, requestId });
+    }
+
+    if (routeMatch.path.startsWith("/users") || routeMatch.path.startsWith("/groups")) {
+      const { handleGroupMock } = await import("./group-mock");
+      return handleGroupMock({ request, route, requestId });
     }
 
     return problemJsonResponse(
