@@ -209,7 +209,7 @@ describe("handleAuthBffRequest", () => {
     expect(new TextDecoder().decode(init?.body as ArrayBuffer)).toBe(bodyPayload);
   });
 
-  it("filtra headers hop-by-hop y bloquea Authorization en solicitud y respuesta", async () => {
+  it("filtra headers hop-by-hop y bloquea Authorization fuera de los pases de invitado", async () => {
     const upstreamHeaders = new Headers({
       "Content-Type": "application/json",
       Connection: "keep-alive, x-custom-hop",
@@ -259,6 +259,28 @@ describe("handleAuthBffRequest", () => {
     expect(response.headers.get("transfer-encoding")).toBeNull();
     expect(response.headers.get("x-custom-hop")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("reenvía únicamente el bearer token para consultar o generar una credencial de pase", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ qrToken: "opaque" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const response = await handleAuthBffRequest(
+      new Request("http://localhost:3000/api/v1/guest-pass/access-credential", {
+        method: "POST",
+        headers: { Authorization: "Bearer guest-pass-token" },
+      }),
+      ["guest-pass", "access-credential"],
+      { env: PROXY_ENV, fetchImpl: fetchMock },
+    );
+
+    expect(response.status).toBe(200);
+    const forwardedHeaders = new Headers(fetchMock.mock.calls[0][1]?.headers);
+    expect(forwardedHeaders.get("authorization")).toBe("Bearer guest-pass-token");
   });
 
   it("propaga múltiples Set-Cookie intactos desde FastAPI", async () => {

@@ -13,6 +13,7 @@ const SAFE_FORWARD_REQUEST_HEADERS = [
 ] as const;
 
 const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
+  "authorization",
   "connection",
   "keep-alive",
   "proxy-authenticate",
@@ -47,7 +48,11 @@ function getConnectionHeaderTokens(headers: Headers): Set<string> {
   );
 }
 
-function buildUpstreamHeaders(request: Request, requestId: string): Headers {
+function buildUpstreamHeaders(
+  request: Request,
+  requestId: string,
+  allowGuestPassBearer: boolean,
+): Headers {
   const connectionTokens = getConnectionHeaderTokens(request.headers);
   const upstreamHeaders = new Headers();
 
@@ -56,6 +61,13 @@ function buildUpstreamHeaders(request: Request, requestId: string): Headers {
     const value = request.headers.get(headerName);
     if (value !== null && value !== "") {
       upstreamHeaders.set(headerName, value);
+    }
+  }
+
+  if (allowGuestPassBearer) {
+    const authorization = request.headers.get("authorization");
+    if (authorization?.startsWith("Bearer ")) {
+      upstreamHeaders.set("Authorization", authorization);
     }
   }
 
@@ -73,8 +85,11 @@ export async function forwardAuthToUpstream(params: {
   const { request, route, config, requestId } = params;
   const fetchFn = params.fetchImpl ?? globalThis.fetch;
 
+  const upstreamPath = route.path.startsWith("/health/")
+    ? resolveRoutePath(route)
+    : `/api/v1${resolveRoutePath(route)}`;
   const targetUrl = new URL(
-    `${config.upstreamBasePath}/api/v1${resolveRoutePath(route)}`,
+    `${config.upstreamBasePath}${upstreamPath}`,
     config.upstreamOrigin,
   );
   new URL(request.url).searchParams.forEach((value, key) => {
@@ -93,7 +108,11 @@ export async function forwardAuthToUpstream(params: {
     );
   }
 
-  const upstreamHeaders = buildUpstreamHeaders(request, requestId);
+  const upstreamHeaders = buildUpstreamHeaders(
+    request,
+    requestId,
+    route.path === "/guest-pass" || route.path === "/guest-pass/access-credential",
+  );
 
   let body: ArrayBuffer | undefined;
   if (route.method === "POST" || route.method === "PATCH") {
