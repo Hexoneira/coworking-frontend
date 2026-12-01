@@ -13,6 +13,7 @@ export function LoginForm({ returnUrl }: Readonly<{ returnUrl?: string }>) {
   return (
     <form
       onSubmit={submit}
+      method="post"
       noValidate
       aria-busy={isSubmitting}
       className="mt-6 flex flex-col gap-5"
