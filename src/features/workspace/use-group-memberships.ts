@@ -13,7 +13,22 @@ export interface GroupMemberships {
   reload: () => void;
 }
 
-export function useGroupMemberships(groupId?: string): GroupMemberships {
+export function fetchGroupAdministrators(
+  groupId: string,
+  at?: string,
+  signal?: AbortSignal,
+): Promise<GroupAdministrator[]> {
+  return apiClient.get("/groups/{groupId}/administrators", {
+    params: { groupId },
+    query: at ? { at } : {},
+    ...(signal ? { signal } : {}),
+  });
+}
+
+export function useGroupMemberships(
+  groupId?: string,
+  administratorsAt?: string,
+): GroupMemberships {
   const [attempt, setAttempt] = useState(0);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [administrators, setAdministrators] = useState<GroupAdministrator[]>([]);
@@ -24,6 +39,7 @@ export function useGroupMemberships(groupId?: string): GroupMemberships {
 
   useEffect(() => {
     if (!groupId) return;
+    const currentGroupId = groupId;
 
     const controller = new AbortController();
     let active = true;
@@ -34,15 +50,11 @@ export function useGroupMemberships(groupId?: string): GroupMemberships {
       try {
         const [membershipPage, admins] = await Promise.all([
           apiClient.get("/groups/{groupId}/memberships", {
-            params: { groupId: groupId as string },
+            params: { groupId: currentGroupId },
             query: {},
             signal: controller.signal,
           }),
-          apiClient.get("/groups/{groupId}/administrators", {
-            params: { groupId: groupId as string },
-            query: {},
-            signal: controller.signal,
-          }),
+          fetchGroupAdministrators(currentGroupId, administratorsAt, controller.signal),
         ]);
         if (!active) return;
         setMemberships(membershipPage.items);
@@ -59,7 +71,7 @@ export function useGroupMemberships(groupId?: string): GroupMemberships {
       active = false;
       controller.abort();
     };
-  }, [attempt, groupId]);
+  }, [administratorsAt, attempt, groupId]);
 
   return {
     memberships: groupId ? memberships : [],

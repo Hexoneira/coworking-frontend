@@ -40,7 +40,9 @@ export function MembersPage() {
   const groupId = adminMembership?.groupId;
   const isGlobalAdmin = session.user.globalRole === "GLOBAL_ADMIN";
   const { users, groups, isLoading: isDirectoryLoading, error: directoryError, reload: reloadDirectory } = useGroupDirectory(isGlobalAdmin);
-  const { memberships, administrators, isLoading, error, reload } = useGroupMemberships(groupId);
+  const [administratorsAtInput, setAdministratorsAtInput] = useState("");
+  const [administratorsAt, setAdministratorsAt] = useState<string>();
+  const { memberships, administrators, isLoading, error, reload } = useGroupMemberships(groupId, administratorsAt);
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<"create" | "edit" | "history" | null>(null);
   const [selected, setSelected] = useState<Membership | null>(null);
@@ -129,6 +131,16 @@ export function MembersPage() {
     }).then(setHistory).catch((caught) => toast.error(toAuthErrorView(caught).description));
   }
 
+  function queryAdministrators(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setAdministratorsAt(administratorsAtInput);
+  }
+
+  function resetAdministratorsQuery(): void {
+    setAdministratorsAtInput("");
+    setAdministratorsAt(undefined);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!groupId) return;
@@ -209,12 +221,40 @@ export function MembersPage() {
       </section>
 
       <section className="cud-card p-4 sm:p-6" aria-labelledby="admins-title">
-        <h2 id="admins-title" className="text-base font-semibold text-cud-text">Administradores vigentes</h2>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {administrators.map((admin) => (
-            <li key={admin.userId} className="rounded-md border border-cud-border p-4"><p className="font-medium">{admin.userName}</p><p className="mt-1 font-mono text-xs text-cud-text-muted">{admin.groupRole} · desde {new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(new Date(admin.since))}</p></li>
-          ))}
-        </ul>
+        <h2 id="admins-title" className="text-base font-semibold text-cud-text">
+          {administratorsAt ? "Administradores en la fecha consultada" : "Administradores vigentes"}
+        </h2>
+        <p className="mt-1 text-xs text-cud-text-muted">Consulta quién administraba el grupo en un momento específico.</p>
+        <form className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={queryAdministrators}>
+          <div className="w-full sm:max-w-sm">
+            <Input
+              label="Consultar a la fecha"
+              type="datetime-local"
+              value={administratorsAtInput}
+              onChange={(event) => setAdministratorsAtInput(event.target.value)}
+              helperText="Se envía la hora local sin conversión a UTC."
+              required
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit">Consultar administradores</Button>
+            {administratorsAt ? <Button type="button" variant="secondary" onClick={resetAdministratorsQuery}>Ver vigentes</Button> : null}
+          </div>
+        </form>
+        {administrators.length === 0 ? (
+          <div className="mt-4">
+            <EmptyState
+              title={administratorsAt ? "Sin administradores para esa fecha" : "Sin administradores vigentes"}
+              description="No se encontraron administradores con los datos disponibles para este grupo."
+            />
+          </div>
+        ) : (
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {administrators.map((admin) => (
+              <li key={admin.userId} className="rounded-md border border-cud-border p-4"><p className="font-medium">{admin.userName}</p><p className="mt-1 font-mono text-xs text-cud-text-muted">{admin.groupRole} · desde {new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(new Date(admin.since))}</p></li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <MorphingDialog
@@ -314,7 +354,7 @@ export function MembersPage() {
         description={selected ? `${getMemberName(selected.userId) ?? selected.userId} · ${selected.groupId}` : undefined}
       >
         {history.length === 0 ? <EmptyState title="Sin segmentos" description="No hay cambios históricos para esta membresía." /> : (
-          <ol className="space-y-3">{history.map((segment, index) => <li key={`${segment.fechaIngreso}-${index}`} className="border-l-2 border-cud-accent pl-3"><p className="font-mono text-xs text-cud-text-muted">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(segment.fechaIngreso))}{segment.fechaFin ? ` → ${new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(segment.fechaFin))}` : " → actual"}</p><p className="mt-1 text-sm font-medium">{getWorkspaceEnumLabel(segment.groupRole)} · {STATUS_LABEL[segment.status]} · {segment.period}</p></li>)}</ol>
+          <ol className="space-y-3">{history.map((segment, index) => <li key={`${segment.fechaIngreso}-${index}`} className="border-l-2 border-cud-accent pl-3"><p className="font-mono text-xs text-cud-text-muted">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(new Date(segment.fechaIngreso))}{segment.fechaFin ? ` → ${new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(new Date(segment.fechaFin))}` : " → actual"}</p><p className="mt-1 text-sm font-medium">{getWorkspaceEnumLabel(segment.groupRole)} · {STATUS_LABEL[segment.status]} · {segment.period}</p></li>)}</ol>
         )}
       </MorphingDialog>
     </div>
