@@ -105,9 +105,48 @@ export async function handleAuthBffRequest(
       );
     }
 
+    if (routeMatch.path.startsWith("/health/")) {
+      const { handleHealthMock } = await import("./health-mock");
+      return handleHealthMock({
+        route: { path: routeMatch.path, method: routeMatch.method, params: routeMatch.params },
+        requestId,
+      });
+    }
+
     if (routeMatch.path.startsWith("/users") || routeMatch.path.startsWith("/groups")) {
       const { handleGroupMock } = await import("./group-mock");
       return handleGroupMock({
+        request,
+        route: {
+          path: routeMatch.path,
+          method: routeMatch.method,
+          params: routeMatch.params,
+        },
+        requestId,
+      });
+    }
+
+    if (
+      routeMatch.path.startsWith("/categories") ||
+      routeMatch.path.startsWith("/objects") ||
+      routeMatch.path.startsWith("/loans") ||
+      routeMatch.path === "/users/me/loans"
+    ) {
+      const { handleInventoryMock } = await import("./inventory-mock");
+      return handleInventoryMock({
+        request,
+        route: {
+          path: routeMatch.path,
+          method: routeMatch.method,
+          params: routeMatch.params,
+        },
+        requestId,
+      });
+    }
+
+    if (routeMatch.path.startsWith("/spaces/availability") || routeMatch.path.startsWith("/reservations") || routeMatch.path.startsWith("/users/me/reservations")) {
+      const { handleReservationMock } = await import("./reservation-mock");
+      return handleReservationMock({
         request,
         route: {
           path: routeMatch.path,
@@ -123,6 +162,42 @@ export async function handleAuthBffRequest(
       return handleAuthMock({
         request,
         route: { path: routeMatch.path, method: routeMatch.method, params: routeMatch.params },
+        requestId,
+      });
+    }
+
+    if (
+      routeMatch.path.startsWith("/incidents") ||
+      routeMatch.path === "/users/me/incidents"
+    ) {
+      const { handleIncidentMock } = await import("./incident-mock");
+      return handleIncidentMock({
+        request,
+        route: {
+          path: routeMatch.path,
+          method: routeMatch.method,
+          params: routeMatch.params,
+        },
+        requestId,
+      });
+    }
+
+    if (
+      routeMatch.path.startsWith("/invitations") ||
+      routeMatch.path.startsWith("/guest-pass") ||
+      routeMatch.path.startsWith("/access-events") ||
+      routeMatch.path === "/users/me/access-credential" ||
+      routeMatch.path === "/users/me/access-events" ||
+      routeMatch.path === "/users/me/invitations"
+    ) {
+      const { handleAccessMock } = await import("./access-mock");
+      return handleAccessMock({
+        request,
+        route: {
+          path: routeMatch.path,
+          method: routeMatch.method,
+          params: routeMatch.params,
+        },
         requestId,
       });
     }

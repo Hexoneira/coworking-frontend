@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/button";
 import { BrandLogo } from "./brand-logo";
 import { getWorkspaceRoleLabel } from "./role-label";
 import { useLogout } from "@/features/auth/use-logout";
-import { WORKSPACE_ADMIN_NAV, WORKSPACE_NAV } from "./demo-data";
+import {
+  WORKSPACE_ADMIN_NAV,
+  WORKSPACE_MEMBER_NAV,
+  WORKSPACE_NAV,
+  WORKSPACE_STAFF_NAV,
+} from "./demo-data";
 import { MorphingDialog } from "./morphing-dialog";
 import { isWorkspaceAdministrator } from "./routing";
 import { useWorkspaceSession } from "./workspace-session-provider";
@@ -29,33 +34,25 @@ function WorkspaceNavigation({
 }: Readonly<{ onNavigate?: () => void }>) {
   const pathname = usePathname();
   const { session } = useWorkspaceSession();
-  const navigation = isWorkspaceAdministrator(session)
-    ? session.user.globalRole === "GLOBAL_ADMIN"
-      ? WORKSPACE_ADMIN_NAV
-      : WORKSPACE_NAV
-    : [];
+  const isStaff = ["RECEPTIONIST", "SUPERVISOR", "AUDITOR"].includes(session.user.globalRole);
+  const navigation = session.user.globalRole === "GLOBAL_ADMIN"
+    ? WORKSPACE_ADMIN_NAV
+    : isWorkspaceAdministrator(session)
+      ? WORKSPACE_NAV
+      : isStaff
+        ? WORKSPACE_STAFF_NAV
+        : WORKSPACE_MEMBER_NAV;
 
   return (
     <nav aria-label="Espacio de trabajo" className="space-y-1">
       {navigation.map((item, index) => {
         const active = pathname === item.href;
-        const groupLabel = index === 0 ? "ESPACIO DE TRABAJO" : null;
 
         return (
           <div key={item.href}>
-            {groupLabel ? (
-              <p className="mb-3 mt-2 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted">
-                {groupLabel}
-              </p>
-            ) : null}
-            {index === 4 ? (
-              <p className="mb-2 mt-7 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted">
-                GESTIÓN
-              </p>
-            ) : null}
-            {index === 6 ? (
-              <p className="mb-2 mt-7 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted">
-                ADMINISTRACIÓN GLOBAL
+            {item.group ? (
+              <p className="mb-2 mt-6 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted first:mt-2">
+                {item.group}
               </p>
             ) : null}
             <Link
@@ -185,9 +182,6 @@ export function WorkspaceShell({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <span className="hidden rounded-sm border border-cud-border px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-cud-text-muted md:inline-flex">
-              Datos de muestra
-            </span>
             <ThemeToggle />
             <div className="hidden items-center gap-2 sm:flex">
               <span className="flex size-9 items-center justify-center rounded-full bg-cud-surface-muted font-mono text-[11px] font-semibold text-cud-text">

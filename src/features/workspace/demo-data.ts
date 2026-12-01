@@ -194,19 +194,43 @@ export const WORKSPACE_PAGES: Record<WorkspaceSection, WorkspacePageConfig> = {
   },
 };
 
-export const WORKSPACE_NAV: { href: string; label: string; section: WorkspaceSection }[] = [
-  { href: "/resumen", label: "Resumen", section: "resumen" },
-  { href: "/inventario", label: "Inventario", section: "inventario" },
-  { href: "/miembros", label: "Miembros", section: "miembros" },
-  { href: "/invitados", label: "Invitados", section: "invitados" },
-  { href: "/convivencia", label: "Convivencia", section: "convivencia" },
-  { href: "/solicitudes", label: "Solicitudes", section: "solicitudes" },
+export interface WorkspaceNavItem {
+  href: string;
+  label: string;
+  group?: string;
+}
+
+export const WORKSPACE_NAV: WorkspaceNavItem[] = [
+  { href: "/resumen", label: "Resumen", group: "ESPACIO DE TRABAJO" },
+  { href: "/inventario", label: "Inventario", group: "OPERACIÓN" },
+  { href: "/prestamos", label: "Préstamos" },
+  { href: "/solicitudes", label: "Reservas" },
+  { href: "/miembros", label: "Miembros", group: "COMUNIDAD" },
+  { href: "/invitados", label: "Invitados" },
+  { href: "/convivencia", label: "Convivencia" },
+  { href: "/acceso", label: "Acceso", group: "CONTROL Y ANÁLISIS" },
+  { href: "/reportes", label: "Reportes" },
 ];
 
-export const WORKSPACE_ADMIN_NAV: { href: string; label: string; section: WorkspaceSection }[] = [
+export const WORKSPACE_MEMBER_NAV: WorkspaceNavItem[] = [
+  { href: "/inventario", label: "Inventario", group: "OPERACIÓN" },
+  { href: "/prestamos", label: "Mis préstamos" },
+  { href: "/solicitudes", label: "Mis reservas" },
+  { href: "/invitados", label: "Invitados", group: "COMUNIDAD" },
+  { href: "/convivencia", label: "Mi convivencia" },
+];
+
+export const WORKSPACE_STAFF_NAV: WorkspaceNavItem[] = [
+  { href: "/acceso", label: "Acceso", group: "CONTROL Y ANÁLISIS" },
+  { href: "/inventario", label: "Inventario" },
+  { href: "/convivencia", label: "Convivencia" },
+  { href: "/reportes", label: "Reportes" },
+];
+
+export const WORKSPACE_ADMIN_NAV: WorkspaceNavItem[] = [
   ...WORKSPACE_NAV,
-  { href: "/grupos", label: "Grupos", section: "resumen" },
-  { href: "/usuarios", label: "Usuarios", section: "miembros" },
+  { href: "/grupos", label: "Grupos", group: "ADMINISTRACIÓN GLOBAL" },
+  { href: "/usuarios", label: "Usuarios" },
 ];
 
 export const DEMO_QR_VALUE = "COWORKING-UD-DEMO-NO-VALIDO";
