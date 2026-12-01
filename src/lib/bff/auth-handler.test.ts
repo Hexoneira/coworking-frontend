@@ -209,6 +209,30 @@ describe("handleAuthBffRequest", () => {
     expect(new TextDecoder().decode(init?.body as ArrayBuffer)).toBe(bodyPayload);
   });
 
+  it("reenvía los health checks a la raíz del servicio upstream", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify({ status: "ok" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    for (const healthPath of ["live", "ready"]) {
+      const response = await handleAuthBffRequest(
+        new Request(`http://localhost:3000/api/v1/health/${healthPath}`),
+        ["health", healthPath],
+        { env: PROXY_ENV, fetchImpl: fetchMock },
+      );
+
+      expect(response.status).toBe(200);
+    }
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.internal.coworking.local/health/live",
+      "https://api.internal.coworking.local/health/ready",
+    ]);
+  });
+
   it("filtra headers hop-by-hop y bloquea Authorization fuera de los pases de invitado", async () => {
     const upstreamHeaders = new Headers({
       "Content-Type": "application/json",
