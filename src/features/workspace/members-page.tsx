@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,12 +9,13 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/shared/state-
 import { StatusBadge } from "@/components/shared/status-badge";
 import { toAuthErrorView } from "@/features/auth/errors";
 import { apiClient } from "@/lib/api/client";
-import type { Membership, MembershipHistorySegment } from "@/lib/bff/group-store";
+import type { Membership, MembershipHistorySegment, User } from "@/lib/bff/group-store";
 import { WorkspaceMetricCard } from "./metric-card";
 import { MorphingDialog } from "./morphing-dialog";
 import { useGroupDirectory } from "./use-group-directory";
 import { useGroupMemberships } from "./use-group-memberships";
 import { useWorkspaceSession } from "./workspace-session-provider";
+import { getWorkspaceEnumLabel } from "./enum-label";
 
 const STATUS_LABEL = {
   ACTIVE: "Activa",
@@ -46,11 +47,47 @@ export function MembersPage() {
   const [history, setHistory] = useState<MembershipHistorySegment[]>([]);
   const [form, setForm] = useState<MembershipForm>({ userId: "", groupRole: "MEMBER", status: "ACTIVE", period: "2026-3", reason: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+  const [userResults, setUserResults] = useState<User[]>([]);
+  const [userSearchError, setUserSearchError] = useState<string | null>(null);
 
-  if (!adminMembership) {
-    router.replace("/carnet");
-    return null;
-  }
+  useEffect(() => {
+    if (!adminMembership) router.replace("/carnet");
+  }, [adminMembership, router]);
+
+  useEffect(() => {
+    if (dialog !== "create" || !isGlobalAdmin) return;
+
+    const normalized = userSearch.trim();
+    if (normalized.length < 2) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      void apiClient
+        .get("/users", {
+          query: { query: normalized, page: 1, pageSize: 20 },
+          signal: controller.signal,
+        })
+        .then((page) => {
+          setUserResults(page.items);
+          setUserSearchError(null);
+        })
+        .catch((caught) => {
+          if (controller.signal.aborted) return;
+          setUserResults([]);
+          setUserSearchError(toAuthErrorView(caught).description);
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [dialog, isGlobalAdmin, userSearch]);
+
+  if (!adminMembership) return null;
   if (isLoading || isDirectoryLoading) return <LoadingState title="Consultando miembros" />;
   const currentError = error ?? directoryError;
   if (currentError) {
@@ -70,6 +107,9 @@ export function MembersPage() {
 
   function openCreate(): void {
     setSelected(null);
+    setUserSearch("");
+    setUserResults([]);
+    setUserSearchError(null);
     setForm({ userId: "", groupRole: "MEMBER", status: "ACTIVE", period: "2026-3", reason: "" });
     setDialog("create");
   }
@@ -92,6 +132,10 @@ export function MembersPage() {
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!groupId) return;
+    if (dialog === "create" && !form.userId.trim()) {
+      setUserSearchError("Selecciona una persona antes de guardar.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (dialog === "create") {
@@ -152,7 +196,7 @@ export function MembersPage() {
                 return (
                   <tr key={`${membership.groupId}-${membership.userId}`} className="border-b border-cud-border/70 last:border-0">
                     <th scope="row" className="px-2 py-4"><span className="block font-medium">{memberName ?? membership.userId}</span><span className="font-mono text-xs text-cud-text-muted">{membership.userId}</span></th>
-                    <td className="px-2 py-4 font-mono text-xs">{membership.groupRole}</td>
+                    <td className="px-2 py-4 text-xs">{getWorkspaceEnumLabel(membership.groupRole)}</td>
                     <td className="px-2 py-4"><StatusBadge tone={membership.status === "ACTIVE" ? "success" : membership.status === "SUSPENDED" ? "warning" : "info"} label={STATUS_LABEL[membership.status]} /></td>
                     <td className="px-2 py-4 font-mono text-xs">{membership.period}</td>
                     <td className="px-2 py-4"><div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="secondary" onClick={() => openEdit(membership)}>Editar</Button><Button size="sm" variant="ghost" onClick={() => openHistory(membership)}>Historial</Button></div></td>
@@ -180,7 +224,80 @@ export function MembersPage() {
         description="Los cambios de rol y estado crean un nuevo segmento en el historial."
       >
         <form className="space-y-4" onSubmit={submit}>
-          <Input label="ID de usuario" value={form.userId} onChange={(event) => setForm((current) => ({ ...current, userId: event.target.value }))} readOnly={dialog === "edit"} required />
+          {dialog === "create" && isGlobalAdmin ? (
+            <>
+              <Input
+                label="Buscar persona"
+                value={userSearch}
+                onChange={(event) => {
+                  const nextSearch = event.target.value;
+                  setUserSearch(nextSearch);
+                  if (nextSearch.trim().length < 2) {
+                    setUserResults([]);
+                    setUserSearchError(null);
+                  }
+                }}
+                helperText="Busca por nombre, documento o correo."
+                placeholder="Ejemplo: Valentina Rojas"
+                aria-controls="membership-user-results"
+              />
+              {userSearchError ? (
+                <p role="alert" className="text-sm font-medium text-cud-danger">
+                  {userSearchError}
+                </p>
+              ) : null}
+              <div id="membership-user-results" className="max-h-52 space-y-2 overflow-y-auto" aria-live="polite">
+                {userResults.map((user) => (
+                  <button
+                    type="button"
+                    key={user.id}
+                    className={`flex min-h-11 w-full items-start justify-between gap-3 rounded-md border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cud-focus ${
+                      form.userId === user.id
+                        ? "border-cud-accent bg-cud-surface-muted"
+                        : "border-cud-border hover:bg-cud-surface-muted"
+                    }`}
+                    onClick={() => {
+                      setForm((current) => ({ ...current, userId: user.id }));
+                      setUserSearch(`${user.firstName} ${user.lastName}`);
+                      setUserResults([]);
+                    }}
+                    aria-pressed={form.userId === user.id}
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-medium text-cud-text">
+                        {user.firstName} {user.lastName}
+                      </span>
+                      <span className="mt-1 block break-all font-mono text-[10px] text-cud-text-muted">
+                        {user.documentNumber} · {user.email}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[10px] text-cud-text-muted">
+                      {user.id}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {form.userId ? (
+                <p className="rounded-md border border-cud-border bg-cud-surface-muted px-3 py-2 font-mono text-xs text-cud-text">
+                  Usuario seleccionado: {form.userId}
+                </p>
+              ) : null}
+              <input type="hidden" name="userId" value={form.userId} required />
+            </>
+          ) : (
+            <Input
+              label={dialog === "edit" ? "Identificador de usuario" : "Identificador interno de usuario"}
+              value={form.userId}
+              onChange={(event) => setForm((current) => ({ ...current, userId: event.target.value }))}
+              helperText={
+                dialog === "create"
+                  ? "El directorio de usuarios no está disponible para administradores de grupo. Solicita el identificador interno a administración."
+                  : undefined
+              }
+              readOnly={dialog === "edit"}
+              required
+            />
+          )}
           <Input label="Rol en el grupo" as="select" value={form.groupRole} onChange={(event) => setForm((current) => ({ ...current, groupRole: event.target.value as Membership["groupRole"] }))}><option value="MEMBER">Miembro</option><option value="GROUP_ADMIN">Administrador de grupo</option></Input>
           {dialog === "create" ? <Input label="Periodo" value={form.period} onChange={(event) => setForm((current) => ({ ...current, period: event.target.value }))} required /> : (
             <Input label="Estado" as="select" value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as Membership["status"] }))}><option value="ACTIVE">Activa</option><option value="SUSPENDED">Suspendida</option><option value="ENDED">Finalizada</option></Input>
@@ -197,7 +314,7 @@ export function MembersPage() {
         description={selected ? `${getMemberName(selected.userId) ?? selected.userId} · ${selected.groupId}` : undefined}
       >
         {history.length === 0 ? <EmptyState title="Sin segmentos" description="No hay cambios históricos para esta membresía." /> : (
-          <ol className="space-y-3">{history.map((segment, index) => <li key={`${segment.fechaIngreso}-${index}`} className="border-l-2 border-cud-accent pl-3"><p className="font-mono text-xs text-cud-text-muted">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(segment.fechaIngreso))}{segment.fechaFin ? ` → ${new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(segment.fechaFin))}` : " → actual"}</p><p className="mt-1 text-sm font-medium">{segment.groupRole} · {STATUS_LABEL[segment.status]} · {segment.period}</p></li>)}</ol>
+          <ol className="space-y-3">{history.map((segment, index) => <li key={`${segment.fechaIngreso}-${index}`} className="border-l-2 border-cud-accent pl-3"><p className="font-mono text-xs text-cud-text-muted">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(segment.fechaIngreso))}{segment.fechaFin ? ` → ${new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(segment.fechaFin))}` : " → actual"}</p><p className="mt-1 text-sm font-medium">{getWorkspaceEnumLabel(segment.groupRole)} · {STATUS_LABEL[segment.status]} · {segment.period}</p></li>)}</ol>
         )}
       </MorphingDialog>
     </div>
