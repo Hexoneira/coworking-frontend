@@ -83,6 +83,38 @@ function requireGuestPass(request: Request, route: AccessRoute, requestId: strin
   return { invitationId: record.invitationId, token };
 }
 
+function filterAndSortInvitations(
+  items: components["schemas"]["Invitation"][],
+  filters: { status?: string | null; from?: string; to?: string },
+): components["schemas"]["Invitation"][] {
+  let invitations = filters.status ? items.filter((invitation) => invitation.status === filters.status) : items;
+  if (filters.from) {
+    const fromDate = new Date(filters.from);
+    invitations = invitations.filter((invitation) => new Date(invitation.createdAt) >= fromDate);
+  }
+  if (filters.to) {
+    const toDate = new Date(filters.to);
+    invitations = invitations.filter((invitation) => new Date(invitation.createdAt) <= toDate);
+  }
+  return invitations.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+function requireInvitationHost(
+  actor: MockActor,
+  invitationId: string,
+  allowGlobalAdmin: boolean,
+  instance: string,
+  requestId: string,
+): components["schemas"]["Invitation"] | Response {
+  const invitation = getInvitationDetail(invitationId);
+  if (!invitation) return problem(404, "NOT_FOUND", "Invitación no encontrada", instance, requestId);
+  const isHost = actor.user.id === invitation.hostId;
+  if (!isHost && (!allowGlobalAdmin || !isGlobalAdmin(actor))) {
+    return problem(403, "PERMISSION_DENIED", "No eres anfitrión ni admin global", instance, requestId);
+  }
+  return invitation;
+}
+
 export async function handleAccessMock(params: {
   request: Request;
   route: AccessRoute;
@@ -117,19 +149,7 @@ export async function handleAccessMock(params: {
         invitations = getInvitationByHostId(actor.user.id);
       }
 
-      if (status) {
-        invitations = invitations.filter((inv) => inv.status === status);
-      }
-      if (from) {
-        const fromDate = new Date(from);
-        invitations = invitations.filter((inv) => new Date(inv.createdAt) >= fromDate);
-      }
-      if (to) {
-        const toDate = new Date(to);
-        invitations = invitations.filter((inv) => new Date(inv.createdAt) <= toDate);
-      }
-
-      invitations.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      invitations = filterAndSortInvitations(invitations, { status, from, to });
 
       return jsonNoStore(paginate(invitations, url), 200, requestId);
     }
@@ -214,96 +234,48 @@ export async function handleAccessMock(params: {
       const actor = requireMockActor(request, route, requestId);
       if (actor instanceof Response) return actor;
 
-      const invitationId = route.params.invitationId ?? "";
-      const invitation = getInvitationDetail(invitationId);
-      if (!invitation) return problem(404, "NOT_FOUND", "Invitación no encontrada", instance, requestId);
-
-      const isHost = actor.user.id === invitation.hostId;
-      if (!isHost && !isGlobalAdmin(actor)) {
-        return problem(403, "PERMISSION_DENIED", "No eres anfitrión ni admin global", instance, requestId);
-      }
-
-      try {
-        const updated = cancelInvitation(invitationId, actor.user.id, isGlobalAdmin(actor));
-        if (!updated) return problem(404, "NOT_FOUND", "Invitación no encontrada", instance, requestId);
-        return jsonNoStore(updated, 200, requestId);
-      } catch (error) {
-        return handleAccessError(error, instance, requestId);
-      }
+      const invitation = requireInvitationHost(actor, route.params.invitationId ?? "", true, instance, requestId);
+      if (invitation instanceof Response) return invitation;
+      const updated = cancelInvitation(invitation.id, actor.user.id, true);
+      return jsonNoStore(updated, 200, requestId);
     }
 
     if (route.path === "/invitations/{invitationId}/renew" && route.method === "POST") {
       const actor = requireMockActor(request, route, requestId);
       if (actor instanceof Response) return actor;
 
-      const invitationId = route.params.invitationId ?? "";
-      const invitation = getInvitationDetail(invitationId);
-      if (!invitation) return problem(404, "NOT_FOUND", "Invitación no encontrada", instance, requestId);
-
-      if (actor.user.id !== invitation.hostId) {
-        return problem(403, "PERMISSION_DENIED", "No eres el anfitrión", instance, requestId);
-      }
-
+      const invitation = requireInvitationHost(actor, route.params.invitationId ?? "", false, instance, requestId);
+      if (invitation instanceof Response) return invitation;
       const body = await parseBody(request);
       const validForMinutes = Number(body.validForMinutes);
       if (!Number.isInteger(validForMinutes) || validForMinutes < 15 || validForMinutes > 120) {
         return problem(422, "VALIDATION_ERROR", "validForMinutes fuera de rango", instance, requestId);
       }
-
-      try {
-        const updated = renewInvitation(invitationId, actor.user.id, validForMinutes);
-        if (!updated) return problem(404, "NOT_FOUND", "Invitación no encontrada", instance, requestId);
-        return jsonNoStore(updated, 200, requestId);
-      } catch (error) {
-        return handleAccessError(error, instance, requestId);
-      }
+      const updated = renewInvitation(invitation.id, actor.user.id, validForMinutes);
+      return jsonNoStore(updated, 200, requestId);
     }
 
     if (route.path === "/invitations/{invitationId}/rotate-pass" && route.method === "POST") {
       const actor = requireMockActor(request, route, requestId);
       if (actor instanceof Response) return actor;
 
-      const invitationId = route.params.invitationId ?? "";
-      const invitation = getInvitationDetail(invitationId);
-      if (!invitation) return problem(404, "NOT_FOUND", "Invitación no encontrada", instance, requestId);
-
-      const isHost = actor.user.id === invitation.hostId;
-      if (!isHost && !isGlobalAdmin(actor)) {
-        return problem(403, "PERMISSION_DENIED", "No eres anfitrión ni admin global", instance, requestId);
-      }
-
-      try {
-        const result = rotateInvitationPass(invitationId, actor.user.id, isGlobalAdmin(actor));
-        if (!result) return problem(404, "NOT_FOUND", "Invitación no encontrada", instance, requestId);
-        return jsonNoStore(result, 200, requestId);
-      } catch (error) {
-        return handleAccessError(error, instance, requestId);
-      }
+      const invitation = requireInvitationHost(actor, route.params.invitationId ?? "", true, instance, requestId);
+      if (invitation instanceof Response) return invitation;
+      const result = rotateInvitationPass(invitation.id, actor.user.id, true);
+      return jsonNoStore(result, 200, requestId);
     }
 
     if (route.path === "/users/me/invitations" && route.method === "GET") {
       const actor = requireMockActor(request, route, requestId);
       if (actor instanceof Response) return actor;
 
-      let invitations = getInvitationByHostId(actor.user.id);
+      let invitations: components["schemas"]["Invitation"][] = getInvitationByHostId(actor.user.id);
 
       const status = url.searchParams.get("status") as components["schemas"]["InvitationStatus"] | null;
       const from = url.searchParams.get("from") ?? undefined;
       const to = url.searchParams.get("to") ?? undefined;
 
-      if (status) {
-        invitations = invitations.filter((inv) => inv.status === status);
-      }
-      if (from) {
-        const fromDate = new Date(from);
-        invitations = invitations.filter((inv) => new Date(inv.createdAt) >= fromDate);
-      }
-      if (to) {
-        const toDate = new Date(to);
-        invitations = invitations.filter((inv) => new Date(inv.createdAt) <= toDate);
-      }
-
-      invitations.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      invitations = filterAndSortInvitations(invitations, { status, from, to });
 
       return jsonNoStore(paginate(invitations, url), 200, requestId);
     }

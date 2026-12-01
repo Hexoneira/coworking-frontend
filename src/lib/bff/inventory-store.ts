@@ -60,111 +60,50 @@ function seedInitialCategories(): void {
   }
 }
 
+function setSeedObject(
+  id: string,
+  ownerGroupId: string,
+  categoryId: string,
+  name: string,
+  serialNumber: string,
+  allowsExternalLoan: boolean,
+  estimatedValue: string,
+  status: InventoryObject["status"] = "AVAILABLE",
+): void {
+  const history: ObjectHistoryEntry[] = [
+    { status, changedAt: new Date(Date.now() - 86400000).toISOString(), observations: "Registro inicial del objeto" },
+  ];
+  if (status === "ON_LOAN") {
+    history.push({ status, changedAt: new Date(Date.now() - 3 * 86400000).toISOString(), observations: "Préstamo P001 iniciado" });
+  }
+  if (status === "MAINTENANCE") {
+    history.push({ status, changedAt: new Date(Date.now() - 2 * 86400000).toISOString(), observations: "Enviado a mantenimiento" });
+  }
+  objects.set(id, {
+    id,
+    ownerGroupId,
+    categoryId,
+    name,
+    serialNumber,
+    allowsExternalLoan,
+    estimatedValue,
+    currency: "COP",
+    status,
+    history,
+  });
+  objectSequence = Math.max(objectSequence, parseInt(id.slice(1), 10) + 1);
+}
+
 function seedInitialObjects(): void {
   objects.clear();
-  const initialObjects: Omit<ObjectRecord, "history">[] = [
-    {
-      id: "E001",
-      ownerGroupId: "G-GLUD",
-      categoryId: "C01",
-      name: "Laptop Lenovo ThinkPad X1 Carbon",
-      serialNumber: "LN-2025-001",
-      allowsExternalLoan: true,
-      estimatedValue: "4500000.00",
-      currency: "COP",
-      status: "AVAILABLE",
-    },
-    {
-      id: "E002",
-      ownerGroupId: "G-GLUD",
-      categoryId: "C02",
-      name: "Proyector Epson EB-X41",
-      serialNumber: "EP-2024-014",
-      allowsExternalLoan: true,
-      estimatedValue: "2800000.00",
-      currency: "COP",
-      status: "AVAILABLE",
-    },
-    {
-      id: "E003",
-      ownerGroupId: "G-GLUD",
-      categoryId: "C03",
-      name: "Kit de sensores Arduino",
-      serialNumber: "AR-2025-003",
-      allowsExternalLoan: false,
-      estimatedValue: "350000.00",
-      currency: "COP",
-      status: "AVAILABLE",
-    },
-    {
-      id: "E004",
-      ownerGroupId: "G-GLUD",
-      categoryId: "C04",
-      name: "Adaptador USB-C multipuerto",
-      serialNumber: "AD-2025-014",
-      allowsExternalLoan: true,
-      estimatedValue: "180000.00",
-      currency: "COP",
-      status: "ON_LOAN",
-    },
-    {
-      id: "E005",
-      ownerGroupId: "G-GLUD",
-      categoryId: "C02",
-      name: "Micrófono USB Blue Yeti",
-      serialNumber: "BL-2024-005",
-      allowsExternalLoan: false,
-      estimatedValue: "550000.00",
-      currency: "COP",
-      status: "MAINTENANCE",
-    },
-    {
-      id: "E006",
-      ownerGroupId: "G-AZUL",
-      categoryId: "C01",
-      name: "MacBook Pro 14 M3",
-      serialNumber: "MB-2025-006",
-      allowsExternalLoan: true,
-      estimatedValue: "8900000.00",
-      currency: "COP",
-      status: "AVAILABLE",
-    },
-    {
-      id: "E007",
-      ownerGroupId: "G-AZUL",
-      categoryId: "C03",
-      name: "Raspberry Pi 5 Kit completo",
-      serialNumber: "RP-2025-007",
-      allowsExternalLoan: true,
-      estimatedValue: "420000.00",
-      currency: "COP",
-      status: "AVAILABLE",
-    },
-    {
-      id: "E008",
-      ownerGroupId: "G-AZUL",
-      categoryId: "C03",
-      name: "Equipo de prueba interno",
-      serialNumber: "TEST-2026-008",
-      allowsExternalLoan: false,
-      estimatedValue: "100000.00",
-      currency: "COP",
-      status: "AVAILABLE",
-    },
-  ];
-  for (const obj of initialObjects) {
-    const history: ObjectHistoryEntry[] = [
-      { status: obj.status, changedAt: new Date(Date.now() - 86400000).toISOString(), observations: "Registro inicial del objeto" },
-    ];
-    if (obj.status === "ON_LOAN") {
-      history.push({ status: "ON_LOAN", changedAt: new Date(Date.now() - 3 * 86400000).toISOString(), observations: "Préstamo P001 iniciado" });
-    }
-    if (obj.status === "MAINTENANCE") {
-      history.push({ status: "MAINTENANCE", changedAt: new Date(Date.now() - 2 * 86400000).toISOString(), observations: "Enviado a mantenimiento" });
-    }
-    objects.set(obj.id, { ...obj, history });
-    objectSequence = Math.max(objectSequence, parseInt(obj.id.slice(1), 10) + 1);
-  }
+  setSeedObject("E001", "G-GLUD", "C01", "Laptop Lenovo ThinkPad X1 Carbon", "LN-2025-001", true, "4500000.00");
+  setSeedObject("E002", "G-GLUD", "C02", "Proyector Epson EB-X41", "EP-2024-014", true, "2800000.00");
+  setSeedObject("E003", "G-GLUD", "C03", "Kit de sensores Arduino", "AR-2025-003", false, "350000.00");
+  setSeedObject("E004", "G-GLUD", "C04", "Adaptador USB-C multipuerto", "AD-2025-014", true, "180000.00", "ON_LOAN");
+  setSeedObject("E005", "G-GLUD", "C02", "Micrófono USB Blue Yeti", "BL-2024-005", false, "550000.00", "MAINTENANCE");
+  setSeedObject("E006", "G-AZUL", "C01", "MacBook Pro 14 M3", "MB-2025-006", true, "8900000.00");
+  setSeedObject("E007", "G-AZUL", "C03", "Raspberry Pi 5 Kit completo", "RP-2025-007", true, "420000.00");
+  setSeedObject("E008", "G-AZUL", "C03", "Equipo de prueba interno", "TEST-2026-008", false, "100000.00");
   updateCategoryCounts();
 }
 
