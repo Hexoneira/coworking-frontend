@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/features/workspace/workspace-page";
+import { InventoryPage } from "@/features/workspace/inventory-page";
 
 export default function InventoryRoute() {
-  return <WorkspacePage section="inventario" />;
+  return <InventoryPage />;
 }
