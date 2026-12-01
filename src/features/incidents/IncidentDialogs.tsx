@@ -81,7 +81,7 @@ export function CreateIncidentDialog({ open, onClose, onSubmit, isSubmitting }: 
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           required
-          multiline
+          as="textarea"
           rows={3}
         />
 
@@ -119,9 +119,9 @@ interface IncidentDetailDialogProps {
   incident: Incident | null;
   open: boolean;
   onClose: () => void;
-  onActivate?: () => void;
-  onSettle?: () => void;
-  onAnnul?: () => void;
+  onActivate?: (incident: Incident) => void;
+  onSettle?: (incident: Incident) => void;
+  onAnnul?: (incident: Incident) => void;
   canManage: boolean;
 }
 
@@ -138,7 +138,6 @@ export function IncidentDetailDialog({ incident, open, onClose, onActivate, onSe
       onOpenChange={onClose}
       title={incident.id}
       description={incident.description}
-      size="lg"
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-4 text-sm">
@@ -199,17 +198,17 @@ export function IncidentDetailDialog({ incident, open, onClose, onActivate, onSe
             Cerrar
           </Button>
           {canActivate && onActivate && (
-            <Button variant="primary" className="w-full sm:w-auto" onClick={onActivate}>
+            <Button variant="primary" className="w-full sm:w-auto" onClick={() => onActivate(incident)}>
               Activar amonestación
             </Button>
           )}
           {canSettleOrAnnul && onSettle && (
-            <Button variant="secondary" className="w-full sm:w-auto" onClick={onSettle}>
+            <Button variant="secondary" className="w-full sm:w-auto" onClick={() => onSettle(incident)}>
               Saldar
             </Button>
           )}
           {canSettleOrAnnul && onAnnul && (
-            <Button variant="ghost" className="w-full sm:w-auto text-cud-danger" onClick={onAnnul}>
+            <Button variant="ghost" className="w-full sm:w-auto text-cud-danger" onClick={() => onAnnul(incident)}>
               Anular
             </Button>
           )}
@@ -301,7 +300,7 @@ export function ActivateIncidentDialog({ open, onClose, onSubmit, isSubmitting }
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           required
-          multiline
+          as="textarea"
           rows={3}
         />
 
@@ -365,7 +364,7 @@ export function SettleOrAnnulDialog({ open, onClose, onSubmit, isSubmitting, tit
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           required
-          multiline
+          as="textarea"
           rows={3}
         />
 
