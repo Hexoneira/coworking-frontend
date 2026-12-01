@@ -12,6 +12,7 @@ import type { components } from "@/lib/api/schema";
 import { WorkspaceMetricCard } from "./metric-card";
 import { MorphingDialog } from "./morphing-dialog";
 import { useWorkspaceSession } from "./workspace-session-provider";
+import { getWorkspaceEnumLabel } from "./enum-label";
 
 type Reservation = components["schemas"]["Reservation"];
 type AvailabilityItem = components["schemas"]["AvailabilityItem"];
@@ -203,7 +204,7 @@ export function ReservationsPage() {
                   <th scope="row" className="px-2 py-4"><span className="block font-medium">{reservation.spaceId}</span><span className="font-mono text-xs text-cud-text-muted">{reservation.id} · {reservation.attendeeCount} personas</span></th>
                   <td className="px-2 py-4 text-xs">{new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short" }).format(new Date(reservation.startsAt))}<br />{new Intl.DateTimeFormat("es-CO", { timeStyle: "short" }).format(new Date(reservation.endsAt))}</td>
                   <td className="max-w-[240px] px-2 py-4 text-xs">{reservation.reason}</td>
-                  <td className="px-2 py-4"><StatusBadge tone={reservation.status === "CONFIRMED" ? "success" : reservation.status === "PENDING" ? "warning" : "info"} label={reservation.status} /></td>
+                  <td className="px-2 py-4"><StatusBadge tone={reservation.status === "CONFIRMED" ? "success" : reservation.status === "PENDING" ? "warning" : "info"} label={getWorkspaceEnumLabel(reservation.status)} /></td>
                   <td className="px-2 py-4"><div className="flex flex-wrap justify-end gap-2">
                     {isGlobalAdmin && reservation.status === "PENDING" ? <Button size="sm" variant="secondary" onClick={() => setReviewing(reservation)}>Revisar</Button> : null}
                     {reservation.status !== "CANCELLED" && reservation.status !== "REJECTED" && (isGlobalAdmin || reservation.requesterId === session.user.id) ? <Button size="sm" variant="ghost" onClick={() => void cancelReservation(reservation)}>Cancelar</Button> : null}

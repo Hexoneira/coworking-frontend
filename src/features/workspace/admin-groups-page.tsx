@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -40,10 +40,11 @@ export function AdminGroupsPage() {
   }, [membershipsByGroup]);
   const candidates = users.filter((user) => !assignedUserIds.has(user.id));
 
-  if (!isGlobalAdmin) {
-    router.replace("/resumen");
-    return null;
-  }
+  useEffect(() => {
+    if (!isGlobalAdmin) router.replace("/resumen");
+  }, [isGlobalAdmin, router]);
+
+  if (!isGlobalAdmin) return null;
 
   if (isLoading) return <LoadingState title="Consultando grupos" />;
   if (error) return <ErrorState title={error.title} description={error.description} code={error.code} onRetry={reload} />;

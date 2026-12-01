@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { useWorkspaceSession } from "./workspace-session-provider";
 import { toAuthErrorView, type AuthErrorView } from "@/features/auth/errors";
 import { apiClient } from "@/lib/api/client";
 import type { User } from "@/lib/bff/group-store";
+import { getWorkspaceEnumLabel } from "./enum-label";
 
 interface UserForm {
   documentNumber: string;
@@ -59,10 +60,11 @@ export function AdminUsersPage() {
     );
   }, [query, users]);
 
-  if (!isGlobalAdmin) {
-    router.replace("/resumen");
-    return null;
-  }
+  useEffect(() => {
+    if (!isGlobalAdmin) router.replace("/resumen");
+  }, [isGlobalAdmin, router]);
+
+  if (!isGlobalAdmin) return null;
   if (isLoading) return <LoadingState title="Consultando usuarios" />;
   if (error) return <ErrorState title={error.title} description={error.description} code={error.code} onRetry={reload} />;
 
@@ -187,7 +189,7 @@ export function AdminUsersPage() {
               <tbody>{filteredUsers.map((user) => (
                 <tr key={user.id} className="border-b border-cud-border/70 last:border-0">
                   <th scope="row" className="px-2 py-4"><span className="block font-medium">{user.firstName} {user.lastName}</span><span className="font-mono text-xs text-cud-text-muted">{user.documentNumber} · {user.email}</span></th>
-                  <td className="px-2 py-4 font-mono text-xs">{user.globalRole}</td>
+                  <td className="px-2 py-4 text-xs">{getWorkspaceEnumLabel(user.globalRole)}</td>
                   <td className="px-2 py-4 font-mono text-xs">{user.primaryGroupId || "Sin grupo"}</td>
                   <td className="px-2 py-4"><StatusBadge tone={user.active ? "success" : "danger"} label={user.active ? "Activa" : "Inactiva"} /></td>
                   <td className="px-2 py-4"><div className="flex flex-wrap justify-end gap-2">

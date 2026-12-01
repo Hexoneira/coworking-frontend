@@ -80,6 +80,7 @@ export function AccessPage() {
   });
   const [users, setUsers] = useState<User[]>([]);
   const [activeInvitations, setActiveInvitations] = useState<Array<{ id: string; guestName: string }>>([]);
+  const isReceptionOrAdmin = session.user.globalRole === "RECEPTIONIST" || session.user.globalRole === "GLOBAL_ADMIN";
 
   const fetchOccupancy = useCallback(async () => {
     try {
@@ -133,6 +134,10 @@ export function AccessPage() {
   }, []);
 
   useEffect(() => {
+    if (!isReceptionOrAdmin) {
+      return;
+    }
+
     async function load(): Promise<void> {
       await Promise.all([
         fetchOccupancy(),
@@ -142,7 +147,7 @@ export function AccessPage() {
       ]);
     }
     void load();
-  }, [fetchAccessEvents, fetchActiveInvitations, fetchOccupancy, fetchUsers]);
+  }, [fetchAccessEvents, fetchActiveInvitations, fetchOccupancy, fetchUsers, isReceptionOrAdmin]);
 
   const handleScan = async (qrToken: string, direction: AccessDirection) => {
     if (!qrToken.trim()) {
@@ -219,8 +224,6 @@ export function AccessPage() {
       label={direction === "ENTRY" ? "Entrada" : "Salida"}
     />
   );
-
-  const isReceptionOrAdmin = session.user.globalRole === "RECEPTIONIST" || session.user.globalRole === "GLOBAL_ADMIN";
 
   if (!isReceptionOrAdmin) {
     return (

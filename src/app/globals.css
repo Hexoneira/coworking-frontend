@@ -31,6 +31,10 @@
   --cud-hero-accent: var(--cud-accent);
   --cud-auth-panel-bg: #18363B;
   --cud-auth-grid-line: color-mix(in srgb, var(--cud-paper) 11%, transparent);
+  --cud-sidebar-active-bg: #F5F2E9;
+  --cud-sidebar-active-text: #18363B;
+  --cud-qr-text: #243033;
+  --cud-qr-muted: #58696B;
 }
 
 [data-theme="dark"] {
@@ -63,6 +67,10 @@
   --cud-hero-accent: var(--cud-accent);
   --cud-auth-panel-bg: #18363B;
   --cud-auth-grid-line: color-mix(in srgb, var(--cud-paper) 11%, transparent);
+  --cud-sidebar-active-bg: #F5F2E9;
+  --cud-sidebar-active-text: #18363B;
+  --cud-qr-text: #243033;
+  --cud-qr-muted: #58696B;
 }
 
 :root {
@@ -122,6 +130,10 @@
   --color-cud-hero-muted: var(--cud-hero-muted);
   --color-cud-hero-accent: var(--cud-hero-accent);
   --color-cud-auth-panel: var(--cud-auth-panel-bg);
+  --color-cud-sidebar-active: var(--cud-sidebar-active-bg);
+  --color-cud-sidebar-active-text: var(--cud-sidebar-active-text);
+  --color-cud-qr-text: var(--cud-qr-text);
+  --color-cud-qr-muted: var(--cud-qr-muted);
   --font-sans: var(--cud-font-sans);
   --font-mono: var(--cud-font-mono);
   --font-serif: var(--cud-font-editorial);

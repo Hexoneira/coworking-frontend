@@ -154,48 +154,48 @@ export function GuestPassPage() {
       </header>
 
       <main className="mx-auto max-w-md px-4 py-6 sm:py-8">
-        <article className="cud-guest-pass-card bg-cud-auth-panel rounded-xl p-6 shadow-[var(--cud-shadow-card)]">
+        <article className="cud-guest-pass-card rounded-xl bg-cud-auth-panel p-6 text-cud-hero-text shadow-[var(--cud-shadow-card)]">
           <div className="text-center mb-6">
-            <div className="mx-auto w-20 h-20 rounded-full bg-cud-primary/10 flex items-center justify-center text-cud-primary">
+            <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-white/10 text-cud-hero-text">
               <svg className="h-10 w-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
               </svg>
             </div>
-            <h1 className="mt-4 text-2xl font-semibold text-cud-text">Pase de invitado</h1>
-            <p className="mt-1 text-sm text-cud-text-muted">{guestPassData.spaceName}</p>
+            <h1 className="mt-4 text-2xl font-semibold">Pase de invitado</h1>
+            <p className="mt-1 text-sm text-cud-hero-muted">{guestPassData.spaceName}</p>
           </div>
 
           <div className="space-y-4 mb-6">
-            <div className="rounded-lg bg-cud-surface-muted p-4">
+            <div className="rounded-lg bg-white/10 p-4">
               <dl className="space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <dt className="text-cud-text-muted">Invitado</dt>
-                  <dd className="font-medium text-cud-text">{guestPassData.guestName}</dd>
+                  <dt className="text-cud-hero-muted">Invitado</dt>
+                  <dd className="font-medium">{guestPassData.guestName}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-cud-text-muted">Anfitrión</dt>
-                  <dd className="font-medium text-cud-text">{guestPassData.hostName}</dd>
+                  <dt className="text-cud-hero-muted">Anfitrión</dt>
+                  <dd className="font-medium">{guestPassData.hostName}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-cud-text-muted">Grupo</dt>
-                  <dd className="font-medium text-cud-text">{guestPassData.hostGroup}</dd>
+                  <dt className="text-cud-hero-muted">Grupo</dt>
+                  <dd className="font-medium">{guestPassData.hostGroup}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-cud-text-muted">Válido hasta</dt>
-                  <dd className="font-medium text-cud-text">{formatDateTime(guestPassData.validUntil)}</dd>
+                  <dt className="text-cud-hero-muted">Válido hasta</dt>
+                  <dd className="font-medium">{formatDateTime(guestPassData.validUntil)}</dd>
                 </div>
               </dl>
             </div>
 
             {isPassExpired && (
-              <div className="rounded-lg bg-cud-error/10 border border-cud-error/30 p-4 text-center text-cud-error">
+              <div className="rounded-lg border border-cud-danger/40 bg-cud-danger-bg p-4 text-center text-cud-danger">
                 <p className="font-medium">Este pase ha expirado</p>
                 <p className="text-sm mt-1">Contacta a tu anfitrión para renovar o crear un nuevo pase</p>
               </div>
             )}
           </div>
 
-          <div className="rounded-lg bg-white p-4 text-center">
+          <div className="rounded-lg bg-white p-4 text-center text-cud-qr-text">
             {qrCredential && !isExpired ? (
               <>
                 <QRCodeSVG
@@ -209,10 +209,10 @@ export function GuestPassPage() {
                   className="mx-auto"
                 />
                 <div className="mt-3 space-y-1">
-                  <p className="font-mono text-sm text-cud-text">
+                  <p className="font-mono text-sm text-cud-qr-text">
                     Expira en {countdown}s
                   </p>
-                  <p className="text-xs text-cud-text-muted">
+                  <p className="text-xs text-cud-qr-muted">
                     Token opaco · 60 segundos · Un solo uso · Sin datos personales
                   </p>
                 </div>

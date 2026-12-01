@@ -99,10 +99,10 @@ export function MemberCredentialCard({
               className="cud-member-qr"
             />
             <div className="mt-2 text-center">
-              <p className="font-mono text-[10px] text-cud-hero-text">
+              <p className="font-mono text-[10px] text-cud-qr-text">
                 Expira en {timeRemaining}s
               </p>
-              <p className="text-[9px] text-cud-hero-muted">Token opaco · Un solo uso · Sin datos personales</p>
+              <p className="text-[9px] text-cud-qr-muted">Token opaco · Un solo uso · Sin datos personales</p>
             </div>
           </>
         ) : hasActiveMembership && qrCredential && isExpired ? (

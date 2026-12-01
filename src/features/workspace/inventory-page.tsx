@@ -12,6 +12,7 @@ import type { components } from "@/lib/api/schema";
 import { WorkspaceMetricCard } from "./metric-card";
 import { MorphingDialog } from "./morphing-dialog";
 import { useWorkspaceSession } from "./workspace-session-provider";
+import { getWorkspaceEnumLabel } from "./enum-label";
 
 type ObjectItem = components["schemas"]["Object"];
 type Category = components["schemas"]["Category"];
@@ -281,7 +282,7 @@ export function InventoryPage() {
                   <tr key={object.id} className="border-b border-cud-border/70 last:border-0">
                     <th scope="row" className="px-2 py-4"><span className="block font-medium">{object.name}</span><span className="font-mono text-xs text-cud-text-muted">{object.id} · {object.serialNumber}</span></th>
                     <td className="px-2 py-4 font-mono text-xs">{object.ownerGroupId}</td>
-                    <td className="px-2 py-4"><StatusBadge tone={object.status === "AVAILABLE" ? "success" : object.status === "ON_LOAN" ? "warning" : "info"} label={object.status} /></td>
+                    <td className="px-2 py-4"><StatusBadge tone={object.status === "AVAILABLE" ? "success" : object.status === "ON_LOAN" ? "warning" : "info"} label={getWorkspaceEnumLabel(object.status)} /></td>
                     <td className="px-2 py-4"><div className="flex flex-wrap justify-end gap-2">
                       <Button size="sm" variant="ghost" onClick={() => openDialog("history", object)}>Historial</Button>
                       {canManage && (isGlobalAdmin || object.ownerGroupId === adminGroupId) ? <Button size="sm" variant="secondary" onClick={() => openDialog("object", object)}>Editar</Button> : null}
@@ -317,7 +318,7 @@ export function InventoryPage() {
           <ul className="grid gap-3 sm:grid-cols-2">
             {data.spaces.map((space) => (
               <li key={space.id} className="rounded-md border border-cud-border p-4">
-                <div className="flex items-start justify-between gap-3"><div><p className="font-medium text-cud-text">{space.name}</p><p className="mt-1 font-mono text-xs text-cud-text-muted">{space.id} · {space.type} · {space.capacity} personas</p></div><StatusBadge tone={space.operationalStatus === "OPERATIONAL" ? "success" : "warning"} label={space.operationalStatus} /></div>
+                <div className="flex items-start justify-between gap-3"><div><p className="font-medium text-cud-text">{space.name}</p><p className="mt-1 font-mono text-xs text-cud-text-muted">{space.id} · {getWorkspaceEnumLabel(space.type)} · {space.capacity} personas</p></div><StatusBadge tone={space.operationalStatus === "OPERATIONAL" ? "success" : "warning"} label={getWorkspaceEnumLabel(space.operationalStatus)} /></div>
                 <p className="mt-2 text-sm text-cud-text-muted">{space.usageMode}</p>
                 {isGlobalAdmin ? <Button size="sm" variant="ghost" className="mt-3" onClick={() => openDialog("space", space)}>Editar</Button> : null}
               </li>

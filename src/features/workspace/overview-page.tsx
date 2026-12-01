@@ -9,6 +9,7 @@ import { apiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { WorkspaceMetricCard } from "./metric-card";
 import { useWorkspaceSession } from "./workspace-session-provider";
+import { getWorkspaceEnumLabel } from "./enum-label";
 
 interface OverviewData {
   objects: components["schemas"]["Object"][];
@@ -139,7 +140,7 @@ export function OverviewPage() {
                   <Link href={item.href} className="font-medium text-cud-text underline-offset-4 hover:underline">{item.title}</Link>
                   <p className="mt-1 font-mono text-xs text-cud-text-muted">{item.id} · {item.detail}</p>
                 </div>
-                <StatusBadge tone={item.status === "PENDING" ? "warning" : "info"} label={item.status} />
+                <StatusBadge tone={item.status === "PENDING" ? "warning" : "info"} label={getWorkspaceEnumLabel(item.status)} />
               </li>
             ))}
           </ul>

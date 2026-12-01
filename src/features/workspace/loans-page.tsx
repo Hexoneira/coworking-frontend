@@ -12,6 +12,7 @@ import type { components } from "@/lib/api/schema";
 import { WorkspaceMetricCard } from "./metric-card";
 import { MorphingDialog } from "./morphing-dialog";
 import { useWorkspaceSession } from "./workspace-session-provider";
+import { getWorkspaceEnumLabel } from "./enum-label";
 
 type Loan = components["schemas"]["Loan"];
 type ObjectItem = components["schemas"]["Object"];
@@ -178,7 +179,7 @@ export function LoansPage() {
                   <th scope="row" className="px-2 py-4"><span className="block font-medium">{loan.objectName}</span><span className="font-mono text-xs text-cud-text-muted">{loan.id} · {loan.loanKind}</span></th>
                   <td className="px-2 py-4"><span className="block font-mono text-xs">{loan.borrowerId}</span><span className="font-mono text-xs text-cud-text-muted">{loan.borrowerGroupId}</span></td>
                   <td className="px-2 py-4 text-xs">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(loan.dueAt))}</td>
-                  <td className="px-2 py-4"><StatusBadge tone={loan.status === "RETURNED" ? "success" : loan.status === "ACTIVE" ? "warning" : "info"} label={loan.status} /></td>
+                  <td className="px-2 py-4"><StatusBadge tone={loan.status === "RETURNED" ? "success" : loan.status === "ACTIVE" ? "warning" : "info"} label={getWorkspaceEnumLabel(loan.status)} /></td>
                   <td className="px-2 py-4"><div className="flex flex-wrap justify-end gap-2">
                     {loan.status === "ACTIVE" && canManageLoan(loan) ? <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "return", loan })}>Devolver</Button> : null}
                     {loan.status === "ACTIVE" && isGlobalAdmin ? <Button size="sm" variant="ghost" onClick={() => void cancelLoan(loan)}>Anular</Button> : null}

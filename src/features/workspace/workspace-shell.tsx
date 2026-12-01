@@ -42,10 +42,13 @@ function WorkspaceNavigation({
       : isStaff
         ? WORKSPACE_STAFF_NAV
         : WORKSPACE_MEMBER_NAV;
+  const visibleNavigation = isStaff || session.user.globalRole === "GLOBAL_ADMIN"
+    ? navigation
+    : navigation.filter((item) => item.href !== "/acceso");
 
   return (
     <nav aria-label="Espacio de trabajo" className="space-y-1">
-      {navigation.map((item, index) => {
+      {visibleNavigation.map((item, index) => {
         const active = pathname === item.href;
 
         return (
@@ -61,7 +64,7 @@ function WorkspaceNavigation({
               onClick={onNavigate}
               className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cud-focus ${
                 active
-                  ? "bg-cud-paper font-semibold text-cud-brand"
+                  ? "bg-cud-sidebar-active font-semibold text-cud-sidebar-active-text"
                   : "text-cud-hero-text hover:bg-white/10"
               }`}
             >
@@ -79,7 +82,7 @@ function WorkspaceNavigation({
         onClick={onNavigate}
         className={`mt-7 flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cud-focus ${
           pathname === "/carnet"
-            ? "bg-cud-paper font-semibold text-cud-brand"
+            ? "bg-cud-sidebar-active font-semibold text-cud-sidebar-active-text"
             : "text-cud-hero-text hover:bg-white/10"
         }`}
       >
@@ -112,7 +115,7 @@ export function WorkspaceShell({
       >
         Saltar al contenido
       </a>
-      <aside className="hidden w-[248px] shrink-0 flex-col bg-cud-hero-bg px-4 py-6 text-cud-hero-text lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-y-auto bg-cud-hero-bg px-4 py-6 text-cud-hero-text lg:flex">
         <div className="mb-10 px-3">
           <Image
             src="/brand/logo-inverso.svg"
