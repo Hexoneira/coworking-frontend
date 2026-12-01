@@ -10,6 +10,7 @@ import { apiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { WorkspaceMetricCard } from "./metric-card";
 import { useWorkspaceSession } from "./workspace-session-provider";
+import { filterPresenceByWindow } from "./report-filters";
 
 type ReportKind = "guests" | "conflicts" | "presence" | "external";
 type ReportResult =
@@ -31,7 +32,7 @@ function toIso(value: string): string {
 
 function formatDate(value: string | null): string {
   if (!value) return "Presente";
-  return new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", hourCycle: "h23" }).format(new Date(value));
 }
 
 export function ReportsPage() {
@@ -82,10 +83,18 @@ export function ReportsPage() {
         });
         setResult({ kind, data });
       } else if (kind === "presence") {
+        const fromIso = toIso(from);
+        const toIsoValue = toIso(to);
         const data = await apiClient.get("/reports/presence", {
-          query: { from: toIso(from), to: toIso(to) },
+          query: { from: fromIso, to: toIsoValue },
         });
-        setResult({ kind, data });
+        setResult({
+          kind,
+          data: {
+            ...data,
+            items: filterPresenceByWindow(data.items, fromIso, toIsoValue),
+          },
+        });
       } else {
         const data = await apiClient.get("/groups/{groupId}/reports/external-loans", {
           params: { groupId },
@@ -183,16 +192,19 @@ export function ReportsPage() {
         )
       ) : null}
       {!isLoading && result?.kind === "presence" ? (
-        result.data.items.length === 0 ? (
-          <EmptyState title="Sin presencia registrada" description="No hubo personas presentes durante la ventana indicada." />
-        ) : (
-          <div className="cud-card overflow-x-auto p-4 sm:p-6">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-              <thead><tr className="border-b border-cud-border font-mono text-[10px] uppercase text-cud-text-muted"><th className="px-2 py-3">Persona</th><th className="px-2 py-3">Tipo</th><th className="px-2 py-3">Entrada</th><th className="px-2 py-3">Salida</th><th className="px-2 py-3">Anfitrión</th></tr></thead>
-              <tbody>{result.data.items.map((item) => <tr key={`${item.subjectId}-${item.entryAt}`} className="border-b border-cud-border/70 last:border-0"><th scope="row" className="px-2 py-4"><span className="block font-medium">{item.displayName}</span><span className="font-mono text-xs text-cud-text-muted">{item.subjectId}</span></th><td className="px-2 py-4 font-mono text-xs">{item.subjectType}</td><td className="px-2 py-4">{formatDate(item.entryAt)}</td><td className="px-2 py-4">{formatDate(item.exitAt)}</td><td className="px-2 py-4 font-mono text-xs">{item.hostId}</td></tr>)}</tbody>
-            </table>
-          </div>
-        )
+        <div className="space-y-3">
+          <p className="text-sm text-cud-text-muted">La respuesta se ajusta al intervalo solicitado, calculado en cliente.</p>
+          {result.data.items.length === 0 ? (
+            <EmptyState title="Sin presencia registrada" description="No hubo personas presentes durante la ventana indicada." />
+          ) : (
+            <div className="cud-card overflow-x-auto p-4 sm:p-6">
+              <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                <thead><tr className="border-b border-cud-border font-mono text-[10px] uppercase text-cud-text-muted"><th className="px-2 py-3">Persona</th><th className="px-2 py-3">Tipo</th><th className="px-2 py-3">Entrada</th><th className="px-2 py-3">Salida</th><th className="px-2 py-3">Anfitrión</th></tr></thead>
+                <tbody>{result.data.items.map((item) => <tr key={`${item.subjectId}-${item.entryAt}`} className="border-b border-cud-border/70 last:border-0"><th scope="row" className="px-2 py-4"><span className="block font-medium">{item.displayName}</span><span className="font-mono text-xs text-cud-text-muted">{item.subjectId}</span></th><td className="px-2 py-4 font-mono text-xs">{item.subjectType}</td><td className="px-2 py-4">{formatDate(item.entryAt)}</td><td className="px-2 py-4">{formatDate(item.exitAt)}</td><td className="px-2 py-4 font-mono text-xs">{item.hostId}</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
+        </div>
       ) : null}
     </div>
   );
