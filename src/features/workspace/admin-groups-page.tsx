@@ -21,6 +21,7 @@ export function AdminGroupsPage() {
   const { session } = useWorkspaceSession();
   const { users, groups, membershipsByGroup, isLoading, error, reload } = useGroupDirectory();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<Group | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [initialAdminUserId, setInitialAdminUserId] = useState("");
@@ -48,8 +49,19 @@ export function AdminGroupsPage() {
   if (error) return <ErrorState title={error.title} description={error.description} code={error.code} onRetry={reload} />;
 
   function openCreateDialog(): void {
+    setEditingGroup(null);
     setFormError(null);
+    setName("");
+    setDescription("");
     setInitialAdminUserId(candidates[0]?.id ?? "");
+    setDialogOpen(true);
+  }
+
+  function openEditDialog(group: Group): void {
+    setEditingGroup(group);
+    setFormError(null);
+    setName(group.name);
+    setDescription(group.description);
     setDialogOpen(true);
   }
 
@@ -58,14 +70,23 @@ export function AdminGroupsPage() {
     setIsSubmitting(true);
     setFormError(null);
     try {
-      await apiClient.post("/groups", {
-        body: { name, description, initialAdminUserId },
-        idempotencyOperation: `create-group:${name.toLocaleLowerCase("es")}`,
-      });
-      toast.success("Grupo creado", { description: `${name} ya tiene su primer administrador.` });
+      if (editingGroup) {
+        await apiClient.patch("/groups/{groupId}", {
+          params: { groupId: editingGroup.id },
+          body: { name, description },
+        });
+        toast.success("Grupo actualizado");
+      } else {
+        await apiClient.post("/groups", {
+          body: { name, description, initialAdminUserId },
+          idempotencyOperation: `create-group:${name.toLocaleLowerCase("es")}`,
+        });
+        toast.success("Grupo creado", { description: `${name} ya tiene su primer administrador.` });
+      }
       setName("");
       setDescription("");
       setInitialAdminUserId("");
+      setEditingGroup(null);
       setDialogOpen(false);
       reload();
     } catch (caught) {
@@ -139,10 +160,13 @@ export function AdminGroupsPage() {
                     <td className="px-2 py-4">
                       <StatusBadge tone={group.active ? "success" : "info"} label={group.active ? "Activo" : "Inactivo"} />
                     </td>
-                    <td className="px-2 py-4 text-right">
-                      <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => void toggleGroup(group)}>
-                        {group.active ? "Desactivar" : "Activar"}
-                      </Button>
+                    <td className="px-2 py-4">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button variant="secondary" className="min-h-11 px-3 text-sm" onClick={() => openEditDialog(group)}>Editar</Button>
+                        <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => void toggleGroup(group)}>
+                          {group.active ? "Desactivar" : "Activar"}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -155,14 +179,14 @@ export function AdminGroupsPage() {
       <MorphingDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
-        title="Crear grupo de trabajo"
-        description="Asigna el primer administrador. Después podrás incorporar un segundo líder."
+        title={editingGroup ? "Editar grupo de trabajo" : "Crear grupo de trabajo"}
+        description={editingGroup ? "Actualiza el nombre y la descripción sin perder el historial." : "Asigna el primer administrador. Después podrás incorporar un segundo líder."}
       >
         <form className="space-y-4" onSubmit={submitGroup}>
           {formError ? <ServerErrorAlert error={formError} /> : null}
           <Input label="Nombre del grupo" value={name} onChange={(event) => setName(event.target.value)} required />
           <Input label="Descripción" value={description} onChange={(event) => setDescription(event.target.value)} required />
-          <div className="flex flex-col gap-1.5">
+          {!editingGroup ? <div className="flex flex-col gap-1.5">
             <label htmlFor="initial-admin" className="text-base font-medium text-cud-text">Administrador inicial</label>
             <select
               id="initial-admin"
@@ -176,11 +200,11 @@ export function AdminGroupsPage() {
               ))}
             </select>
             <p className="text-sm leading-5 text-cud-text-muted">Solo usuarios sin una membresía activa.</p>
-          </div>
+          </div> : null}
           <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" className="w-full sm:w-auto" onClick={() => setDialogOpen(false)}>Cancelar</Button>
-            <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting || candidates.length === 0}>
-              {isSubmitting ? "Creando..." : "Crear grupo"}
+            <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting || (!editingGroup && candidates.length === 0)}>
+              {isSubmitting ? "Guardando..." : editingGroup ? "Guardar cambios" : "Crear grupo"}
             </Button>
           </div>
         </form>
