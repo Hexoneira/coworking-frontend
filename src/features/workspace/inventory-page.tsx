@@ -335,7 +335,7 @@ export function InventoryPage() {
       >
         {dialog?.kind === "history" ? (
           history.length === 0 ? <EmptyState title="Sin historial" description="Todavía no hay cambios registrados para este objeto." /> : (
-            <ul className="space-y-3">{history.map((entry, index) => <li key={`${entry.changedAt}-${index}`} className="border-l-2 border-cud-accent pl-3"><p className="font-mono text-xs text-cud-text-muted">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.changedAt))}</p><p className="mt-1 text-sm font-medium">{entry.status}</p><p className="text-sm text-cud-text-muted">{entry.observations}</p></li>)}</ul>
+            <ul className="space-y-3">{history.map((entry, index) => <li key={`${entry.changedAt}-${index}`} className="border-l-2 border-cud-accent pl-3"><p className="font-mono text-xs text-cud-text-muted">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(new Date(entry.changedAt))}</p><p className="mt-1 text-sm font-medium">{entry.status}</p><p className="text-sm text-cud-text-muted">{entry.observations}</p></li>)}</ul>
           )
         ) : dialog ? (
           <form className="space-y-4" onSubmit={submit}>

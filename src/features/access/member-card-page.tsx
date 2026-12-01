@@ -44,7 +44,7 @@ export function MemberCredentialCard({
   return (
     <article
       aria-label="Carnet digital con credencial QR temporal"
-      className="cud-member-card relative isolate overflow-hidden rounded-xl bg-cud-auth-panel p-4 text-cud-hero-text shadow-[var(--cud-shadow-card)] sm:p-6"
+      className="cud-member-card relative isolate overflow-hidden rounded-[var(--cud-radius-lg)] bg-cud-auth-panel p-4 text-cud-hero-text shadow-[var(--cud-shadow-card)] sm:p-6"
     >
       <div
         aria-hidden="true"

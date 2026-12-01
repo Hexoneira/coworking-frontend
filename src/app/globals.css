@@ -428,7 +428,7 @@ button:focus-visible {
     grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
     grid-template-rows: 1fr auto;
     align-items: center;
-    gap: 4px 12px;
+    gap: 2px 8px;
   }
 
   .cud-carnet-intro {
@@ -457,32 +457,33 @@ button:focus-visible {
   }
 
   .cud-member-card {
-    padding: 8px 10px;
+    padding: 6px 10px;
   }
 
   .cud-member-identity {
-    margin-top: 5px;
+    margin-top: 4px;
   }
 
   .cud-member-status {
-    margin-top: 4px;
+    margin-top: 3px;
   }
 
   .cud-member-qr-wrap {
-    margin-top: 6px;
-    padding: 6px;
+    margin-top: 4px;
+    padding: 4px;
   }
 
   .cud-member-qr {
-    width: clamp(100px, 29svh, 120px);
+    width: clamp(100px, 25svh, 104px);
   }
 
   .cud-member-card > p:nth-of-type(2) {
-    margin-top: 4px;
+    margin-top: 2px;
     font-size: 8px;
   }
 
   .cud-carnet-footnote {
+    display: none;
     margin-top: 0;
     font-size: 8px;
     line-height: 1.2;

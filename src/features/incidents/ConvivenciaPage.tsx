@@ -234,19 +234,19 @@ export function ConvivenciaPage() {
         </header>
 
         <div className="flex flex-wrap gap-3 mb-4 text-sm" role="group" aria-label="Filtros rápidos">
-          <label className="flex items-center gap-2">
+          <label className="flex min-h-11 items-center gap-2">
             <input
               type="checkbox"
               checked={filters.active}
               onChange={(e) => setFilters((prev) => ({ ...prev, active: e.target.checked }))}
-              className="rounded border-cud-border text-cud-brand focus:ring-cud-brand"
+              className="size-5 shrink-0 rounded border-cud-border text-cud-brand focus:ring-cud-brand"
             />
             <span className="text-cud-text">Solo sanciones activas</span>
           </label>
           <select
             value={filters.type}
             onChange={(e) => setFilters((prev) => ({ ...prev, type: e.target.value }))}
-            className="rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
+            className="min-h-11 rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
             aria-label="Filtrar por tipo"
           >
             <option value="">Todos los tipos</option>
@@ -259,7 +259,7 @@ export function ConvivenciaPage() {
           <select
             value={filters.status}
             onChange={(e) => setFilters((prev) => ({ ...prev, status: e.target.value }))}
-            className="rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
+            className="min-h-11 rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
             aria-label="Filtrar por estado"
           >
             <option value="">Todos los estados</option>
@@ -272,7 +272,7 @@ export function ConvivenciaPage() {
             type="date"
             value={filters.from}
             onChange={(e) => setFilters((prev) => ({ ...prev, from: e.target.value }))}
-            className="rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
+            className="min-h-11 rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
             placeholder="Desde"
             aria-label="Fecha desde"
           />
@@ -280,7 +280,7 @@ export function ConvivenciaPage() {
             type="date"
             value={filters.to}
             onChange={(e) => setFilters((prev) => ({ ...prev, to: e.target.value }))}
-            className="rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
+            className="min-h-11 rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
             placeholder="Hasta"
             aria-label="Fecha hasta"
           />

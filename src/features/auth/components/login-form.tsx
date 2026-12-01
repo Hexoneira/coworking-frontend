@@ -20,7 +20,7 @@ export function LoginForm({ returnUrl }: Readonly<{ returnUrl?: string }>) {
     >
       {serverError ? <ServerErrorAlert error={serverError} /> : null}
       <Input
-        label="Documento o código universitario"
+        label="Documento universitario"
         helperText="Usa el dato asignado por administración."
         error={errors.documentNumber?.message}
         inputMode="text"

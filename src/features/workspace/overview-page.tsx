@@ -86,7 +86,7 @@ export function OverviewPage() {
       id: reservation.id,
       href: "/solicitudes",
       title: `Reserva · ${reservation.spaceId}`,
-      detail: `${reservation.requesterId} · ${new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(reservation.startsAt))}`,
+      detail: `${reservation.requesterId} · ${new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(new Date(reservation.startsAt))}`,
       status: reservation.status,
       date: reservation.startsAt,
     })),
@@ -137,7 +137,7 @@ export function OverviewPage() {
             {activity.map((item) => (
               <li key={item.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <Link href={item.href} className="font-medium text-cud-text underline-offset-4 hover:underline">{item.title}</Link>
+                  <Link href={item.href} className="inline-flex min-h-11 items-center rounded-sm font-medium text-cud-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cud-focus">{item.title}</Link>
                   <p className="mt-1 font-mono text-xs text-cud-text-muted">{item.id} · {item.detail}</p>
                 </div>
                 <StatusBadge tone={item.status === "PENDING" ? "warning" : "info"} label={getWorkspaceEnumLabel(item.status)} />

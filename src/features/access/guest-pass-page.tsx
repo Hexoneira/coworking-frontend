@@ -108,6 +108,7 @@ export function GuestPassPage() {
       year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
+      hourCycle: "h23",
     });
   };
 
@@ -154,7 +155,7 @@ export function GuestPassPage() {
       </header>
 
       <main className="mx-auto max-w-md px-4 py-6 sm:py-8">
-        <article className="cud-guest-pass-card rounded-xl bg-cud-auth-panel p-6 text-cud-hero-text shadow-[var(--cud-shadow-card)]">
+        <article className="cud-guest-pass-card rounded-[var(--cud-radius-lg)] bg-cud-auth-panel p-6 text-cud-hero-text shadow-[var(--cud-shadow-card)]">
           <div className="text-center mb-6">
             <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-white/10 text-cud-hero-text">
               <svg className="h-10 w-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
