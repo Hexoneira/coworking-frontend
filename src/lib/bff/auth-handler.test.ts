@@ -143,7 +143,7 @@ describe("handleAuthBffRequest", () => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Cookie: "cud_session=abc123",
+            Cookie: "session=abc123",
             "X-CSRF-Token": "csrf_xyz",
             "Idempotency-Key": "idem-1234567890123456",
             "X-Request-Id": "req_client_01",
@@ -166,7 +166,7 @@ describe("handleAuthBffRequest", () => {
     expect(init?.method).toBe("POST");
 
     const forwardedHeaders = new Headers(init?.headers);
-    expect(forwardedHeaders.get("cookie")).toBe("cud_session=abc123");
+    expect(forwardedHeaders.get("cookie")).toBe("session=abc123");
     expect(forwardedHeaders.get("x-csrf-token")).toBe("csrf_xyz");
     expect(forwardedHeaders.get("idempotency-key")).toBe(
       "idem-1234567890123456",
@@ -237,7 +237,7 @@ describe("handleAuthBffRequest", () => {
           "Transfer-Encoding": "chunked",
           TE: "trailers",
           Upgrade: "websocket",
-          Cookie: "cud_session=s1",
+          Cookie: "session=s1",
         },
       }),
       ["auth", "session"],
@@ -252,7 +252,7 @@ describe("handleAuthBffRequest", () => {
     expect(forwardedHeaders.get("transfer-encoding")).toBeNull();
     expect(forwardedHeaders.get("te")).toBeNull();
     expect(forwardedHeaders.get("upgrade")).toBeNull();
-    expect(forwardedHeaders.get("cookie")).toBe("cud_session=s1");
+    expect(forwardedHeaders.get("cookie")).toBe("session=s1");
 
     expect(response.headers.get("connection")).toBeNull();
     expect(response.headers.get("keep-alive")).toBeNull();
@@ -267,11 +267,11 @@ describe("handleAuthBffRequest", () => {
     });
     upstreamHeaders.append(
       "Set-Cookie",
-      "cud_session=opaque123; Path=/; HttpOnly; SameSite=Lax",
+      "session=opaque123; Path=/; HttpOnly; SameSite=Lax",
     );
     upstreamHeaders.append(
       "Set-Cookie",
-      "cud_csrf=csrf456; Path=/; SameSite=Lax",
+      "csrf_token=csrf456; Path=/; SameSite=Lax",
     );
 
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
@@ -295,8 +295,8 @@ describe("handleAuthBffRequest", () => {
     );
 
     expect(response.headers.getSetCookie()).toEqual([
-      "cud_session=opaque123; Path=/; HttpOnly; SameSite=Lax",
-      "cud_csrf=csrf456; Path=/; SameSite=Lax",
+      "session=opaque123; Path=/; HttpOnly; SameSite=Lax",
+      "csrf_token=csrf456; Path=/; SameSite=Lax",
     ]);
   });
 

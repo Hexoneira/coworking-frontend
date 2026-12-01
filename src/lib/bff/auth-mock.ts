@@ -10,8 +10,8 @@ type SessionResponse = components["schemas"]["SessionResponse"];
 type ChangePasswordRequest = components["schemas"]["ChangePasswordRequest"];
 type LogoutAllRequest = components["schemas"]["LogoutAllRequest"];
 
-const SESSION_COOKIE = "cud_session";
-const CSRF_COOKIE = "cud_csrf";
+const SESSION_COOKIE = "session";
+const CSRF_COOKIE = "csrf_token";
 
 interface MockSession {
   user: SessionResponse["user"];
