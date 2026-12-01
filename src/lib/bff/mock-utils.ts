@@ -56,9 +56,10 @@ export function problem(
   title: string,
   instance: string,
   requestId: string,
+  errors?: Parameters<typeof createProblem>[0]["errors"],
 ): Response {
   return problemJsonResponse(
-    createProblem({ status, code, title, detail: title, instance, requestId }),
+    createProblem({ status, code, title, detail: title, instance, requestId, errors }),
   );
 }
 
