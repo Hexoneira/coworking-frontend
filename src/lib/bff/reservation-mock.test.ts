@@ -1,85 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { handleAuthBffRequest } from "./auth-handler";
 import { handleReservationMock } from "./reservation-mock";
-import { getMockSession, resetAuthMockSessions } from "./auth-mock";
+import { getMockSession } from "./auth-mock";
 import { resetReservationMockState } from "./reservation-store";
 import { resetGroupMockState } from "./group-store";
-import { resetMockIdempotency } from "./mock-idempotency";
 import { resetIncidentMockState } from "./incident-store";
 import { createIncidentRecord, saveIncidentRecord } from "./incident-store";
-import type { AllowedAuthPath, AllowedMethod, RouteParams } from "./allowlist";
+import { createTestRequest, loginMockUser as login, resetMockTestAuth } from "./test-utils";
 
-const MOCK_ENV = {
-  NODE_ENV: "test",
-  API_MODE: "mock",
-} as unknown as NodeJS.ProcessEnv;
-
-function cookieHeaderFrom(response: Response): string {
-  return response.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
-}
-
-async function login(documentNumber: string, password: string): Promise<{ cookie: string; csrf: string }> {
-  const response = await handleAuthBffRequest(
-    new Request("http://localhost:3000/api/v1/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ documentNumber, password }),
-    }),
-    ["auth", "login"],
-    { env: MOCK_ENV },
-  );
-  const payload = (await response.json()) as { csrfToken: string; requiresPasswordChange: boolean };
-  const cookie = cookieHeaderFrom(response);
-  if (payload.requiresPasswordChange) {
-    await handleAuthBffRequest(
-      new Request("http://localhost:3000/api/v1/auth/change-password", {
-        method: "POST",
-        headers: {
-          Cookie: cookie,
-          "X-CSRF-Token": payload.csrfToken,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          currentPassword: password,
-          newPassword: "nueva-clave-segura-2026",
-        }),
-      }),
-      ["auth", "change-password"],
-      { env: MOCK_ENV },
-    );
-  }
-  return { cookie, csrf: payload.csrfToken };
-}
-
-function reservationRequest(
-  path: AllowedAuthPath,
-  method: AllowedMethod,
-  params: RouteParams,
-  session: { cookie: string; csrf: string },
-  body?: unknown,
-  query?: Record<string, string>,
-  idempotencyKey?: string,
-): Request {
-  if (path === "/reservations" && method === "POST" && idempotencyKey === undefined) {
-    idempotencyKey = crypto.randomUUID();
-  }
-  const url = new URL(`http://localhost:3000/api/v1${path}`);
-  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
-  const headers: Record<string, string> = {
-    Cookie: session.cookie,
-    "X-CSRF-Token": session.csrf,
-    "Content-Type": "application/json",
-  };
-  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  return new Request(url, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-}
+const reservationRequest = createTestRequest;
 
 function availabilityRequest(
   startsAt: string,
@@ -88,17 +16,11 @@ function availabilityRequest(
   type?: "MEETING_ROOM" | "COWORKING",
   minCapacity?: number,
 ): Request {
-  const url = new URL("http://localhost:3000/api/v1/spaces/availability");
-  url.searchParams.set("startsAt", startsAt);
-  url.searchParams.set("endsAt", endsAt);
-  if (type) url.searchParams.set("type", type);
-  if (minCapacity) url.searchParams.set("minCapacity", String(minCapacity));
-  return new Request(url, {
-    method: "GET",
-    headers: {
-      Cookie: session.cookie,
-      "X-CSRF-Token": session.csrf,
-    },
+  return createTestRequest("/spaces/availability", "GET", {}, session, undefined, {
+    startsAt,
+    endsAt,
+    ...(type ? { type } : {}),
+    ...(minCapacity ? { minCapacity: String(minCapacity) } : {}),
   });
 }
 
@@ -110,11 +32,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetAuthMockSessions();
+  resetMockTestAuth();
   resetGroupMockState();
   resetReservationMockState();
   resetIncidentMockState();
-  resetMockIdempotency();
   delete process.env.MOCK_MEMBER_PASSWORD;
   delete process.env.MOCK_ADMIN_PASSWORD;
   delete process.env.MOCK_GROUP_ADMIN_PASSWORD;

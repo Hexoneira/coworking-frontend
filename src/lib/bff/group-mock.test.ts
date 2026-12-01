@@ -1,78 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { handleAuthBffRequest } from "./auth-handler";
 import { handleGroupMock } from "./group-mock";
-import { getMockSession, resetAuthMockSessions } from "./auth-mock";
+import { getMockSession } from "./auth-mock";
 import { getUserTemporaryPassword, resetGroupMockState } from "./group-store";
-import type { AllowedAuthPath, AllowedMethod, RouteParams } from "./allowlist";
-
-const MOCK_ENV = {
-  NODE_ENV: "test",
-  API_MODE: "mock",
-} as unknown as NodeJS.ProcessEnv;
-
-function cookieHeaderFrom(response: Response): string {
-  return response.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
-}
-
-async function login(documentNumber: string, password: string): Promise<{ cookie: string; csrf: string }> {
-  const response = await handleAuthBffRequest(
-    new Request("http://localhost:3000/api/v1/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ documentNumber, password }),
-    }),
-    ["auth", "login"],
-    { env: MOCK_ENV },
-  );
-  const payload = (await response.json()) as { csrfToken: string; requiresPasswordChange: boolean };
-  const cookie = cookieHeaderFrom(response);
-  if (payload.requiresPasswordChange) {
-    await handleAuthBffRequest(
-      new Request("http://localhost:3000/api/v1/auth/change-password", {
-        method: "POST",
-        headers: {
-          Cookie: cookie,
-          "X-CSRF-Token": payload.csrfToken,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          currentPassword: password,
-          newPassword: "nueva-clave-segura-2026",
-        }),
-      }),
-      ["auth", "change-password"],
-      { env: MOCK_ENV },
-    );
-  }
-  return { cookie, csrf: payload.csrfToken };
-}
-
-function groupRequest(
-  path: AllowedAuthPath,
-  method: AllowedMethod,
-  params: RouteParams,
-  session: { cookie: string; csrf: string },
-  body?: unknown,
-  query?: Record<string, string>,
-  idempotencyKey?: string,
-): Request {
-  const url = new URL(`http://localhost:3000/api/v1${path}`);
-  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
-  const headers: Record<string, string> = {
-    Cookie: session.cookie,
-    "X-CSRF-Token": session.csrf,
-    "Content-Type": "application/json",
-  };
-  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  return new Request(url, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-}
+import { createTestRequest as groupRequest, loginMockUser as login, MOCK_ENV, resetMockTestAuth } from "./test-utils";
 
 beforeEach(() => {
   process.env.MOCK_MEMBER_PASSWORD = "clave-temporal-segura";
@@ -82,7 +13,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetAuthMockSessions();
+  resetMockTestAuth();
   resetGroupMockState();
   delete process.env.MOCK_MEMBER_PASSWORD;
   delete process.env.MOCK_ADMIN_PASSWORD;
