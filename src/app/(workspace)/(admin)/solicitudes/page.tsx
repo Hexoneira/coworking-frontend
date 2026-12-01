@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/features/workspace/workspace-page";
+import { ReservationsPage } from "@/features/workspace/reservations-page";
 
-export default function RequestsRoute() {
-  return <WorkspacePage section="solicitudes" />;
+export default function ReservationsRoute() {
+  return <ReservationsPage />;
 }
