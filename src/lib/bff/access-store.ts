@@ -325,21 +325,23 @@ export function generateGuestQRCredential(invitationId: string): QRCredential | 
   };
 }
 
+function findOpenAccessEvent(subjectType: SubjectType, subjectId: string): AccessEventRecord | undefined {
+  return [...accessEvents.values()].find(
+    (event) => event.subjectType === subjectType && event.subjectId === subjectId && event.exitAt === null,
+  );
+}
+
 function validateAndConsumeQRToken(token: string, direction: AccessDirection): QRCredentialRecord | null {
   const record = qrCredentials.get(hashToken(token));
   if (!record) return null;
   if (record.consumed) throw new Error("QR_REUSED");
   if (new Date(record.expiresAt) <= new Date()) throw new Error("QR_EXPIRED");
   if (direction === "ENTRY" && record.subjectType === "MEMBER") {
-    const existing = [...accessEvents.values()].find(
-      (ae) => ae.subjectType === "MEMBER" && ae.subjectId === record.subjectId && ae.exitAt === null,
-    );
+    const existing = findOpenAccessEvent("MEMBER", record.subjectId);
     if (existing) throw new Error("ALREADY_INSIDE");
   }
   if (direction === "EXIT" && record.subjectType === "MEMBER") {
-    const existing = [...accessEvents.values()].find(
-      (ae) => ae.subjectType === "MEMBER" && ae.subjectId === record.subjectId && ae.exitAt === null,
-    );
+    const existing = findOpenAccessEvent("MEMBER", record.subjectId);
     if (!existing) throw new Error("NOT_INSIDE");
   }
   if (direction === "ENTRY" && record.subjectType === "GUEST") {
@@ -348,15 +350,11 @@ function validateAndConsumeQRToken(token: string, direction: AccessDirection): Q
     if (new Date(inv.validUntil) <= new Date()) throw new Error("INVITATION_NOT_VALID");
     const host = getUser(inv.hostId);
     if (!host || !host.active) throw new Error("INVITATION_NOT_VALID");
-    const existing = [...accessEvents.values()].find(
-      (ae) => ae.subjectType === "GUEST" && ae.subjectId === record.subjectId && ae.exitAt === null,
-    );
+    const existing = findOpenAccessEvent("GUEST", record.subjectId);
     if (existing) throw new Error("ALREADY_INSIDE");
   }
   if (direction === "EXIT" && record.subjectType === "GUEST") {
-    const existing = [...accessEvents.values()].find(
-      (ae) => ae.subjectType === "GUEST" && ae.subjectId === record.subjectId && ae.exitAt === null,
-    );
+    const existing = findOpenAccessEvent("GUEST", record.subjectId);
     if (!existing) throw new Error("NOT_INSIDE");
   }
 
@@ -390,9 +388,7 @@ export function scanAccess(params: {
     if (params.direction === "ENTRY") {
       entryAt = occurredAt;
     } else {
-      const existing = [...accessEvents.values()].find(
-        (ae) => ae.subjectType === "MEMBER" && ae.subjectId === record.subjectId && ae.exitAt === null,
-      );
+      const existing = findOpenAccessEvent("MEMBER", record.subjectId);
       entryAt = existing?.entryAt ?? occurredAt;
       exitAt = occurredAt;
     }
@@ -414,9 +410,7 @@ export function scanAccess(params: {
       inv.status = "IN_PROGRESS";
       inv.entryAt = occurredAt;
     } else {
-      const existing = [...accessEvents.values()].find(
-        (ae) => ae.subjectType === "GUEST" && ae.subjectId === record.subjectId && ae.exitAt === null,
-      );
+      const existing = findOpenAccessEvent("GUEST", record.subjectId);
       entryAt = existing?.entryAt ?? occurredAt;
       exitAt = occurredAt;
       inv.status = "COMPLETED";
@@ -466,15 +460,11 @@ export function manualAccess(params: {
     displayName = `${user.firstName} ${user.lastName}`;
 
     if (params.direction === "ENTRY") {
-      const existing = [...accessEvents.values()].find(
-        (ae) => ae.subjectType === "MEMBER" && ae.subjectId === user.id && ae.exitAt === null,
-      );
+      const existing = findOpenAccessEvent("MEMBER", user.id);
       if (existing) throw new Error("ALREADY_INSIDE");
       entryAt = occurredAt;
     } else {
-      const existing = [...accessEvents.values()].find(
-        (ae) => ae.subjectType === "MEMBER" && ae.subjectId === user.id && ae.exitAt === null,
-      );
+      const existing = findOpenAccessEvent("MEMBER", user.id);
       if (!existing) throw new Error("NOT_INSIDE");
       entryAt = existing.entryAt;
       exitAt = occurredAt;
@@ -489,17 +479,13 @@ export function manualAccess(params: {
       if (new Date(inv.validUntil) <= new Date()) throw new Error("INVITATION_NOT_VALID");
       const hostUser = getUser(inv.hostId);
       if (!hostUser || !hostUser.active) throw new Error("INVITATION_NOT_VALID");
-      const existing = [...accessEvents.values()].find(
-        (ae) => ae.subjectType === "GUEST" && ae.subjectId === inv.id && ae.exitAt === null,
-      );
+      const existing = findOpenAccessEvent("GUEST", inv.id);
       if (existing) throw new Error("ALREADY_INSIDE");
       entryAt = occurredAt;
       inv.status = "IN_PROGRESS";
       inv.entryAt = occurredAt;
     } else {
-      const existing = [...accessEvents.values()].find(
-        (ae) => ae.subjectType === "GUEST" && ae.subjectId === inv.id && ae.exitAt === null,
-      );
+      const existing = findOpenAccessEvent("GUEST", inv.id);
       if (!existing) throw new Error("NOT_INSIDE");
       entryAt = existing.entryAt;
       exitAt = occurredAt;
@@ -574,6 +560,29 @@ export function getCurrentOccupancy(): components["schemas"]["CurrentOccupancy"]
   };
 }
 
+function filterAndPaginateAccessEvents(
+  events: AccessEventRecord[],
+  params: { subjectType?: SubjectType; subjectId?: string; from?: string; to?: string; page: number; pageSize: number },
+): { items: AccessEvent[]; page: number; pageSize: number; totalItems: number; totalPages: number } {
+  let filtered = events;
+  if (params.subjectType) filtered = filtered.filter((event) => event.subjectType === params.subjectType);
+  if (params.subjectId) filtered = filtered.filter((event) => event.subjectId === params.subjectId);
+  if (params.from) {
+    const fromDate = new Date(params.from);
+    filtered = filtered.filter((event) => new Date(event.occurredAt) >= fromDate);
+  }
+  if (params.to) {
+    const toDate = new Date(params.to);
+    filtered = filtered.filter((event) => new Date(event.occurredAt) <= toDate);
+  }
+  filtered.sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
+  const totalItems = filtered.length;
+  const totalPages = Math.ceil(totalItems / params.pageSize);
+  const start = (params.page - 1) * params.pageSize;
+  const items = filtered.slice(start, start + params.pageSize).map(clone);
+  return { items, page: params.page, pageSize: params.pageSize, totalItems, totalPages };
+}
+
 export function listAccessEvents(params: {
   subjectType?: SubjectType;
   subjectId?: string;
@@ -582,55 +591,14 @@ export function listAccessEvents(params: {
   page: number;
   pageSize: number;
 }): { items: AccessEvent[]; page: number; pageSize: number; totalItems: number; totalPages: number } {
-  let filtered = [...accessEvents.values()];
-
-  if (params.subjectType) {
-    filtered = filtered.filter((e) => e.subjectType === params.subjectType);
-  }
-  if (params.subjectId) {
-    filtered = filtered.filter((e) => e.subjectId === params.subjectId);
-  }
-  if (params.from) {
-    const fromDate = new Date(params.from);
-    filtered = filtered.filter((e) => new Date(e.occurredAt) >= fromDate);
-  }
-  if (params.to) {
-    const toDate = new Date(params.to);
-    filtered = filtered.filter((e) => new Date(e.occurredAt) <= toDate);
-  }
-
-  filtered.sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
-
-  const totalItems = filtered.length;
-  const totalPages = Math.ceil(totalItems / params.pageSize);
-  const start = (params.page - 1) * params.pageSize;
-  const items = filtered.slice(start, start + params.pageSize).map(clone);
-
-  return { items, page: params.page, pageSize: params.pageSize, totalItems, totalPages };
+  return filterAndPaginateAccessEvents([...accessEvents.values()], params);
 }
 
 export function getMyAccessEvents(userId: string, params: { from?: string; to?: string; page: number; pageSize: number }): { items: AccessEvent[]; page: number; pageSize: number; totalItems: number; totalPages: number } {
-  let filtered = [...accessEvents.values()].filter(
-    (e) => e.subjectType === "MEMBER" && e.subjectId === userId,
+  return filterAndPaginateAccessEvents(
+    [...accessEvents.values()].filter((event) => event.subjectType === "MEMBER" && event.subjectId === userId),
+    params,
   );
-
-  if (params.from) {
-    const fromDate = new Date(params.from);
-    filtered = filtered.filter((e) => new Date(e.occurredAt) >= fromDate);
-  }
-  if (params.to) {
-    const toDate = new Date(params.to);
-    filtered = filtered.filter((e) => new Date(e.occurredAt) <= toDate);
-  }
-
-  filtered.sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
-
-  const totalItems = filtered.length;
-  const totalPages = Math.ceil(totalItems / params.pageSize);
-  const start = (params.page - 1) * params.pageSize;
-  const items = filtered.slice(start, start + params.pageSize).map(clone);
-
-  return { items, page: params.page, pageSize: params.pageSize, totalItems, totalPages };
 }
 
 export function expireInvitationIfNeeded(invitationId: string): void {

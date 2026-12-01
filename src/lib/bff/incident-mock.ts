@@ -79,6 +79,26 @@ function transitionIncident(params: {
   });
 }
 
+function respondToIncidentTransition(params: {
+  incidentId: string;
+  nextStatus: Incident["status"];
+  notes: string;
+  sanctionEndsAt?: string | null;
+  instance: string;
+  requestId: string;
+}): Response {
+  const updated = transitionIncident({
+    incidentId: params.incidentId,
+    expectedStatus: params.nextStatus === "ACTIVE" ? ["UNDER_REVIEW"] : ["ACTIVE"],
+    nextStatus: params.nextStatus,
+    notes: params.notes,
+    sanctionEndsAt: params.sanctionEndsAt,
+    instance: params.instance,
+    requestId: params.requestId,
+  });
+  return updated instanceof Response ? updated : jsonNoStore(updated, 200, params.requestId);
+}
+
 export async function handleIncidentMock(params: {
   request: Request;
   route: IncidentRoute;
@@ -222,17 +242,14 @@ export async function handleIncidentMock(params: {
       }
 
       const body = await parseBody(request);
-      const updated = transitionIncident({
+      return respondToIncidentTransition({
         incidentId: route.params.incidentId ?? "",
-        expectedStatus: ["UNDER_REVIEW"],
         nextStatus: "ACTIVE",
         notes: (body.notes as string) ?? "",
         sanctionEndsAt: body.sanctionEndsAt as string | null | undefined,
         instance,
         requestId,
       });
-      if (updated instanceof Response) return updated;
-      return jsonNoStore(updated, 200, requestId);
     }
 
     if (route.path === "/incidents/{incidentId}/settle" && route.method === "POST") {
@@ -241,17 +258,14 @@ export async function handleIncidentMock(params: {
       }
 
       const body = await parseBody(request);
-      const updated = transitionIncident({
+      return respondToIncidentTransition({
         incidentId: route.params.incidentId ?? "",
-        expectedStatus: ["ACTIVE"],
         nextStatus: "SETTLED",
         notes: (body.notes as string) ?? "",
         sanctionEndsAt: new Date().toISOString(),
         instance,
         requestId,
       });
-      if (updated instanceof Response) return updated;
-      return jsonNoStore(updated, 200, requestId);
     }
 
     if (route.path === "/incidents/{incidentId}/annul" && route.method === "POST") {
@@ -260,17 +274,14 @@ export async function handleIncidentMock(params: {
       }
 
       const body = await parseBody(request);
-      const updated = transitionIncident({
+      return respondToIncidentTransition({
         incidentId: route.params.incidentId ?? "",
-        expectedStatus: ["ACTIVE"],
         nextStatus: "ANNULLED",
         notes: (body.notes as string) ?? "",
         sanctionEndsAt: new Date().toISOString(),
         instance,
         requestId,
       });
-      if (updated instanceof Response) return updated;
-      return jsonNoStore(updated, 200, requestId);
     }
 
     if (route.path === "/users/me/incidents" && route.method === "GET") {

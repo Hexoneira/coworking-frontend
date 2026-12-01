@@ -3,7 +3,41 @@ import { handleAuthBffRequest } from "./auth-handler";
 import { handleGroupMock } from "./group-mock";
 import { getMockSession } from "./auth-mock";
 import { getUserTemporaryPassword, resetGroupMockState } from "./group-store";
-import { createTestRequest as groupRequest, createTestUserPayload, loginMockUser as login, MOCK_ENV, resetMockTestAuth } from "./test-utils";
+import { createTestRequest as groupRequest, createTestUserPayload, loginMockUser as login, MOCK_ENV, resetMockTestAuth, type MockTestSession } from "./test-utils";
+import type { AllowedAuthPath, RouteParams } from "./allowlist";
+
+function rawLogin(documentNumber: string, password: string) {
+  return handleAuthBffRequest(
+    new Request("http://localhost:3000/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ documentNumber, password }),
+    }),
+    ["auth", "login"],
+    { env: MOCK_ENV },
+  );
+}
+
+async function createWithReplay(
+  path: AllowedAuthPath,
+  params: RouteParams,
+  session: MockTestSession,
+  body: unknown,
+  key: string,
+): Promise<[Response, Response]> {
+  const route = { path, method: "POST" as const, params };
+  const first = await handleGroupMock({
+    request: groupRequest(path, "POST", params, session, body, undefined, key),
+    route,
+    requestId: "req_replay_first",
+  });
+  const replay = handleGroupMock({
+    request: groupRequest(path, "POST", params, session, body, undefined, key),
+    route,
+    requestId: "req_replay_second",
+  });
+  return Promise.all([first, replay]);
+}
 
 beforeEach(() => {
   process.env.MOCK_MEMBER_PASSWORD = "clave-temporal-segura";
@@ -355,18 +389,7 @@ describe("user management", () => {
     });
     expect(createResp.status).toBe(201);
 
-    const { handleAuthBffRequest } = await import("./auth-handler");
-    const MOCK_ENV = { NODE_ENV: "test", API_MODE: "mock" } as unknown as NodeJS.ProcessEnv;
-
-    const loginResp = await handleAuthBffRequest(
-      new Request("http://localhost:3000/api/v1/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentNumber: "20242020060", password: "temporal-segura-123456" }),
-      }),
-      ["auth", "login"],
-      { env: MOCK_ENV },
-    );
+    const loginResp = await rawLogin("20242020060", "temporal-segura-123456");
     expect(loginResp.status).toBe(200);
     const loginData = await loginResp.json();
     expect(loginData.requiresPasswordChange).toBe(true);
@@ -382,9 +405,6 @@ describe("user management", () => {
       requestId: "req_create_for_persist",
     });
     expect(createResp.status).toBe(201);
-
-    const { handleAuthBffRequest } = await import("./auth-handler");
-    const MOCK_ENV = { NODE_ENV: "test", API_MODE: "mock" } as unknown as NodeJS.ProcessEnv;
 
     const loginResp = await handleAuthBffRequest(
       new Request("http://localhost:3000/api/v1/auth/login", {
@@ -415,15 +435,7 @@ describe("user management", () => {
     );
     expect(changeResp.status).toBe(204);
 
-    const loginAgain = await handleAuthBffRequest(
-      new Request("http://localhost:3000/api/v1/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentNumber: "20242020061", password: "nueva-clave-persistente-789" }),
-      }),
-      ["auth", "login"],
-      { env: MOCK_ENV },
-    );
+    const loginAgain = await rawLogin("20242020061", "nueva-clave-persistente-789");
     expect(loginAgain.status).toBe(200);
     const loginAgainData = await loginAgain.json();
     expect(loginAgainData.requiresPasswordChange).toBe(false);
@@ -476,17 +488,7 @@ describe("user management", () => {
       email: "idem@udistrital.edu.co",
       temporaryPassword: "secreto-temporal-123456",
     });
-    const created = await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, body, undefined, "idem-create-user-7"),
-      route: { path: "/users", method: "POST", params: {} },
-      requestId: "req_idem_create_1",
-    });
-    expect(created.status).toBe(201);
-    const replay = await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, body, undefined, "idem-create-user-7"),
-      route: { path: "/users", method: "POST", params: {} },
-      requestId: "req_idem_create_2",
-    });
+    const [created, replay] = await createWithReplay("/users", {}, session, body, "idem-create-user-7");
     expect(replay.status).toBe(201);
     expect(replay.headers.get("Idempotent-Replay")).toBe("true");
     const replayBody = await replay.json();
@@ -501,17 +503,8 @@ describe("user management", () => {
       description: "Test",
       initialAdminUserId: "U004",
     };
-    const created = await handleGroupMock({
-      request: groupRequest("/groups", "POST", {}, session, body, undefined, "idem-create-group-2"),
-      route: { path: "/groups", method: "POST", params: {} },
-      requestId: "req_idem_group_1",
-    });
+    const [created, replay] = await createWithReplay("/groups", {}, session, body, "idem-create-group-2");
     expect(created.status).toBe(201);
-    const replay = await handleGroupMock({
-      request: groupRequest("/groups", "POST", {}, session, body, undefined, "idem-create-group-2"),
-      route: { path: "/groups", method: "POST", params: {} },
-      requestId: "req_idem_group_2",
-    });
     expect(replay.status).toBe(201);
     expect(replay.headers.get("Idempotent-Replay")).toBe("true");
   });
@@ -523,17 +516,8 @@ describe("user management", () => {
       groupRole: "MEMBER",
       period: "2026-3",
     };
-    const created = await handleGroupMock({
-      request: groupRequest("/groups/{groupId}/memberships", "POST", { groupId: "G-GLUD" }, session, body, undefined, "idem-create-membership-1"),
-      route: { path: "/groups/{groupId}/memberships", method: "POST", params: { groupId: "G-GLUD" } },
-      requestId: "req_idem_membership_1",
-    });
+    const [created, replay] = await createWithReplay("/groups/{groupId}/memberships", { groupId: "G-GLUD" }, session, body, "idem-create-membership-1");
     expect(created.status).toBe(201);
-    const replay = await handleGroupMock({
-      request: groupRequest("/groups/{groupId}/memberships", "POST", { groupId: "G-GLUD" }, session, body, undefined, "idem-create-membership-1"),
-      route: { path: "/groups/{groupId}/memberships", method: "POST", params: { groupId: "G-GLUD" } },
-      requestId: "req_idem_membership_2",
-    });
     expect(replay.status).toBe(201);
     expect(replay.headers.get("Idempotent-Replay")).toBe("true");
   });
