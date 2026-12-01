@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { apiClient } from "@/lib/api/client";
 import { useWorkspaceSession } from "@/features/workspace/workspace-session-provider";
+import { MorphingDialog } from "@/features/workspace/morphing-dialog";
 import { toast } from "sonner";
 import type { components } from "@/lib/api/schema";
 
@@ -266,7 +267,7 @@ export function AccessPage() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          handleScan((e.target as HTMLInputElement).value, "ENTRY");
+                          void handleScan((e.target as HTMLInputElement).value, "ENTRY");
                         }
                       }}
                     />
@@ -276,7 +277,7 @@ export function AccessPage() {
                       className="flex-1"
                       onClick={() => {
                         const input = document.querySelector('input[placeholder="Pega o escanea el token QR"]') as HTMLInputElement;
-                        if (input) handleScan(input.value, "ENTRY");
+                        if (input) void handleScan(input.value, "ENTRY");
                       }}
                       disabled={scanLoading}
                     >
@@ -287,7 +288,7 @@ export function AccessPage() {
                       className="flex-1"
                       onClick={() => {
                         const input = document.querySelector('input[placeholder="Pega o escanea el token QR"]') as HTMLInputElement;
-                        if (input) handleScan(input.value, "EXIT");
+                        if (input) void handleScan(input.value, "EXIT");
                       }}
                       disabled={scanLoading}
                     >
@@ -570,9 +571,14 @@ function ManualAccessDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-xl bg-cud-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-cud-text">Registro manual de acceso</h2>
+    <MorphingDialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      title="Registro manual de acceso"
+      description="Registra una entrada o salida cuando el QR no esté disponible."
+    >
         <form onSubmit={onSubmit} className="mt-4 space-y-4">
           <Input
             label="Tipo de persona"
@@ -651,7 +657,6 @@ function ManualAccessDialog({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </MorphingDialog>
   );
 }

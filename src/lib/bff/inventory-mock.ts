@@ -355,7 +355,7 @@ export async function handleInventoryMock(params: {
 
       const result = createLoanRecord(actor.user.id, borrowerGroupId, objectId, dueAt);
       if ("error" in result) {
-        return problem(result.code === "LOAN_LIMIT_EXCEEDED" ? 409 : 409, result.code, result.error, instance, requestId);
+        return problem(result.code === "NOT_FOUND" ? 404 : 409, result.code, result.error, instance, requestId);
       }
 
       writeMockIdempotency({ actorId: actor.user.id, operation: "createLoan", key: idempotencyKey!, requestBody: body, body: result, status: 201 });

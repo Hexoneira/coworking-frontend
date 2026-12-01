@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card } from "@/components/ui/card";
+import { MorphingDialog } from "@/features/workspace/morphing-dialog";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
 
@@ -431,11 +432,14 @@ function CreateInvitationDialog({ open, onClose, onSubmit, spaces, formData, set
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-xl bg-cud-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-cud-text">Nueva invitación</h2>
-        <p className="mt-1 text-sm text-cud-text-muted">Los datos del invitado son obligatorios</p>
-
+    <MorphingDialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      title="Nueva invitación"
+      description="Los datos del invitado son obligatorios."
+    >
         <form onSubmit={onSubmit} className="mt-4 space-y-4">
           <div className="space-y-3">
             <h3 className="font-medium text-cud-text">Datos del invitado</h3>
@@ -520,8 +524,7 @@ function CreateInvitationDialog({ open, onClose, onSubmit, spaces, formData, set
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </MorphingDialog>
   );
 }
 
@@ -540,11 +543,14 @@ function GuestPassDialog({ open, onClose, guestPassToken, guestPassLink }: Guest
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-xl bg-cud-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-cud-text">Pase de invitado creado</h2>
-        <p className="mt-1 text-sm text-cud-text-muted">Comparte este enlace de forma segura con tu invitado</p>
-
+    <MorphingDialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      title="Pase de invitado creado"
+      description="Comparte este enlace de forma segura con tu invitado."
+    >
         <div className="mt-4 space-y-3">
           <div>
             <label className="block text-xs font-medium text-cud-text-muted mb-1">Enlace seguro (fragmento)</label>
@@ -590,7 +596,6 @@ function GuestPassDialog({ open, onClose, guestPassToken, guestPassLink }: Guest
         <div className="mt-6 flex justify-end">
           <Button onClick={onClose}>Entendido</Button>
         </div>
-      </div>
-    </div>
+    </MorphingDialog>
   );
 }
