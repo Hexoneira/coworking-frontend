@@ -1,0 +1,11 @@
+.git
+.github
+.next
+.slim
+.vscode
+node_modules
+coverage
+*.log
+.env*
+!.env.example
+README.md
