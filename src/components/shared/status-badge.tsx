@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
+
 export type StatusTone = "success" | "warning" | "danger" | "info";
 
 export interface StatusBadgeProps {
   tone: StatusTone;
-  label: string;
+  label?: string;
+  children?: ReactNode;
   className?: string;
 }
 
@@ -60,11 +63,11 @@ function StatusIcon({ tone }: { tone: StatusTone }) {
   }
 }
 
-export function StatusBadge({ tone, label, className = "" }: StatusBadgeProps) {
+export function StatusBadge({ tone, label, children, className = "" }: StatusBadgeProps) {
   return (
     <span className={`cud-status ${TONE_CLASS[tone]} ${className}`.trim()}>
       <StatusIcon tone={tone} />
-      <span>{label}</span>
+      <span>{label ?? children}</span>
     </span>
   );
 }
