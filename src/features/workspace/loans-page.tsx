@@ -13,6 +13,7 @@ import { WorkspaceMetricCard } from "./metric-card";
 import { MorphingDialog } from "./morphing-dialog";
 import { useWorkspaceSession } from "./workspace-session-provider";
 import { getWorkspaceEnumLabel } from "./enum-label";
+import { createStaffLoansQuery, filterLoansForBorrower } from "./loans-query";
 
 type Loan = components["schemas"]["Loan"];
 type ObjectItem = components["schemas"]["Object"];
@@ -39,6 +40,8 @@ export function LoansPage() {
   const [outcome, setOutcome] = useState<"RETURNED" | "DAMAGED" | "LOST">("RETURNED");
   const [observations, setObservations] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [borrowerIdInput, setBorrowerIdInput] = useState("");
+  const [borrowerIdFilter, setBorrowerIdFilter] = useState("");
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 
@@ -52,7 +55,7 @@ export function LoansPage() {
       try {
         const signal = controller.signal;
         const loansPromise = isStaff
-          ? apiClient.get("/loans", { query: { page: 1, pageSize: 100 }, signal })
+          ? apiClient.get("/loans", { query: createStaffLoansQuery(borrowerIdFilter), signal })
           : adminMembership
             ? apiClient.get("/loans", { query: { page: 1, pageSize: 100, ownerGroupId: adminMembership.groupId }, signal })
             : apiClient.get("/users/me/loans", { query: {}, signal });
@@ -61,7 +64,7 @@ export function LoansPage() {
           apiClient.get("/objects", { query: { page: 1, pageSize: 100 }, signal }),
         ]);
         if (!active) return;
-        setLoans(loanPage.items);
+        setLoans(isStaff ? filterLoansForBorrower(loanPage.items, borrowerIdFilter) : loanPage.items);
         setObjects(objectPage.items);
       } catch (caught) {
         if (active) setError(toAuthErrorView(caught));
@@ -75,7 +78,7 @@ export function LoansPage() {
       active = false;
       controller.abort();
     };
-  }, [adminMembership, attempt, isStaff]);
+  }, [adminMembership, attempt, borrowerIdFilter, isStaff]);
 
   const availableObjects = objects.filter((object) =>
     object.status === "AVAILABLE" &&
@@ -84,6 +87,16 @@ export function LoansPage() {
 
   function canManageLoan(loan: Loan): boolean {
     return isGlobalAdmin || loan.ownerGroupId === adminMembership?.groupId;
+  }
+
+  function applyBorrowerFilter(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setBorrowerIdFilter(borrowerIdInput.trim());
+  }
+
+  function clearBorrowerFilter(): void {
+    setBorrowerIdInput("");
+    setBorrowerIdFilter("");
   }
 
   async function submitCreate(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -167,9 +180,28 @@ export function LoansPage() {
       </section>
 
       <section className="cud-card min-w-0 p-4 sm:p-6">
-        <header className="mb-5"><h2 className="text-base font-semibold text-cud-text">Historial de préstamos</h2><p className="mt-1 text-xs text-cud-text-muted">Solo se muestran acciones permitidas para tu rol y grupo.</p></header>
+        <header className="mb-5"><h2 className="text-base font-semibold text-cud-text">{borrowerIdFilter ? "Préstamos abiertos del prestatario" : "Historial de préstamos"}</h2><p className="mt-1 text-xs text-cud-text-muted">Solo se muestran acciones permitidas para tu rol y grupo.</p></header>
+        {isStaff ? (
+          <form className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={applyBorrowerFilter}>
+            <div className="w-full sm:max-w-sm">
+              <Input
+                label="ID del prestatario"
+                value={borrowerIdInput}
+                onChange={(event) => setBorrowerIdInput(event.target.value)}
+                helperText="La consulta por prestatario muestra solo préstamos activos."
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit">Consultar préstamos abiertos</Button>
+              {borrowerIdFilter ? <Button type="button" variant="secondary" onClick={clearBorrowerFilter}>Limpiar</Button> : null}
+            </div>
+          </form>
+        ) : null}
         {loans.length === 0 ? (
-          <EmptyState title="Sin préstamos" description="Cuando solicites un recurso disponible, aparecerá en este historial." />
+          <EmptyState
+            title={borrowerIdFilter ? "Sin préstamos activos" : "Sin préstamos"}
+            description={borrowerIdFilter ? `No hay préstamos abiertos para ${borrowerIdFilter}.` : "Cuando solicites un recurso disponible, aparecerá en este historial."}
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-left text-sm">
@@ -178,7 +210,7 @@ export function LoansPage() {
                 <tr key={loan.id} className="border-b border-cud-border/70 last:border-0">
                   <th scope="row" className="px-2 py-4"><span className="block font-medium">{loan.objectName}</span><span className="font-mono text-xs text-cud-text-muted">{loan.id} · {loan.loanKind}</span></th>
                   <td className="px-2 py-4"><span className="block font-mono text-xs">{loan.borrowerId}</span><span className="font-mono text-xs text-cud-text-muted">{loan.borrowerGroupId}</span></td>
-                  <td className="px-2 py-4 text-xs">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(loan.dueAt))}</td>
+                  <td className="px-2 py-4 text-xs">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(new Date(loan.dueAt))}</td>
                   <td className="px-2 py-4"><StatusBadge tone={loan.status === "RETURNED" ? "success" : loan.status === "ACTIVE" ? "warning" : "info"} label={getWorkspaceEnumLabel(loan.status)} /></td>
                   <td className="px-2 py-4"><div className="flex flex-wrap justify-end gap-2">
                     {loan.status === "ACTIVE" && canManageLoan(loan) ? <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "return", loan })}>Devolver</Button> : null}
