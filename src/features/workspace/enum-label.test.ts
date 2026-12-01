@@ -6,6 +6,8 @@ describe("getWorkspaceEnumLabel", () => {
     expect(getWorkspaceEnumLabel("PENDING")).toBe("Pendiente");
     expect(getWorkspaceEnumLabel("GROUP_ADMIN")).toBe("Administración de grupo");
     expect(getWorkspaceEnumLabel("MEETING_ROOM")).toBe("Sala de reuniones");
+    expect(getWorkspaceEnumLabel("APPROVED")).toBe("Confirmada");
+    expect(getWorkspaceEnumLabel("CONFIRMED")).toBe("Confirmada");
   });
 
   it("conserva valores nuevos mientras se añade su traducción", () => {

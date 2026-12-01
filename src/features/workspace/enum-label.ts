@@ -1,6 +1,6 @@
 const ENUM_LABELS: Record<string, string> = {
   ACTIVE: "Activo",
-  APPROVED: "Aprobada",
+  APPROVED: "Confirmada",
   AVAILABLE: "Disponible",
   CANCELLED: "Cancelada",
   CONFIRMED: "Confirmada",

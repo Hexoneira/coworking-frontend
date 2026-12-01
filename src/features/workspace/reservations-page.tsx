@@ -145,7 +145,7 @@ export function ReservationsPage() {
   if (error) return <ErrorState title={error.title} description={error.description} code={error.code} onRetry={reload} />;
 
   const pending = reservations.filter((reservation) => reservation.status === "PENDING").length;
-  const confirmed = reservations.filter((reservation) => reservation.status === "CONFIRMED").length;
+  const confirmed = reservations.filter((reservation) => reservation.status === "CONFIRMED" || reservation.status === "APPROVED").length;
   const rejected = reservations.filter((reservation) => reservation.status === "REJECTED").length;
 
   return (
@@ -202,9 +202,9 @@ export function ReservationsPage() {
               <tbody>{reservations.map((reservation) => (
                 <tr key={reservation.id} className="border-b border-cud-border/70 last:border-0">
                   <th scope="row" className="px-2 py-4"><span className="block font-medium">{reservation.spaceId}</span><span className="font-mono text-xs text-cud-text-muted">{reservation.id} · {reservation.attendeeCount} personas</span></th>
-                  <td className="px-2 py-4 text-xs">{new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short" }).format(new Date(reservation.startsAt))}<br />{new Intl.DateTimeFormat("es-CO", { timeStyle: "short" }).format(new Date(reservation.endsAt))}</td>
+                  <td className="px-2 py-4 text-xs">{new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", hourCycle: "h23" }).format(new Date(reservation.startsAt))}<br />{new Intl.DateTimeFormat("es-CO", { timeStyle: "short", hourCycle: "h23" }).format(new Date(reservation.endsAt))}</td>
                   <td className="max-w-[240px] px-2 py-4 text-xs">{reservation.reason}</td>
-                  <td className="px-2 py-4"><StatusBadge tone={reservation.status === "CONFIRMED" ? "success" : reservation.status === "PENDING" ? "warning" : "info"} label={getWorkspaceEnumLabel(reservation.status)} /></td>
+                  <td className="px-2 py-4"><StatusBadge tone={reservation.status === "CONFIRMED" || reservation.status === "APPROVED" ? "success" : reservation.status === "PENDING" ? "warning" : "info"} label={getWorkspaceEnumLabel(reservation.status)} /></td>
                   <td className="px-2 py-4"><div className="flex flex-wrap justify-end gap-2">
                     {isGlobalAdmin && reservation.status === "PENDING" ? <Button size="sm" variant="secondary" onClick={() => setReviewing(reservation)}>Revisar</Button> : null}
                     {reservation.status !== "CANCELLED" && reservation.status !== "REJECTED" && (isGlobalAdmin || reservation.requesterId === session.user.id) ? <Button size="sm" variant="ghost" onClick={() => void cancelReservation(reservation)}>Cancelar</Button> : null}
