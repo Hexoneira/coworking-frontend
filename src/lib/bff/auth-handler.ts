@@ -118,12 +118,25 @@ export async function handleAuthBffRequest(
       });
     }
 
-    const { handleAuthMock } = await import("./auth-mock");
-    return handleAuthMock({
-      request,
-      route: { path: routeMatch.path, method: routeMatch.method, params: routeMatch.params },
-      requestId,
-    });
+    if (routeMatch.path.startsWith("/auth/")) {
+      const { handleAuthMock } = await import("./auth-mock");
+      return handleAuthMock({
+        request,
+        route: { path: routeMatch.path, method: routeMatch.method, params: routeMatch.params },
+        requestId,
+      });
+    }
+
+    return problemJsonResponse(
+      createProblem({
+        status: 404,
+        code: "NOT_FOUND",
+        title: "Recurso no encontrado",
+        detail: "El endpoint mock todavía no está habilitado.",
+        instance: `/api/v1${routeMatch.path}`,
+        requestId,
+      }),
+    );
   }
 
   return forwardAuthToUpstream({

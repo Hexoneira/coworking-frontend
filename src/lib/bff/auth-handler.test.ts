@@ -42,8 +42,8 @@ describe("handleAuthBffRequest", () => {
       [],
       ["admin"],
       ["auth", "register"],
-      ["loans"],
-      ["guest-pass"],
+      ["unknown-domain"],
+      ["guest-pass", "unknown"],
       ["auth", "login", "extra"],
     ];
 
