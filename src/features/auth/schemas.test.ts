@@ -10,12 +10,18 @@ describe("loginSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("rechaza documentos vacíos o con letras", () => {
+  it("acepta códigos universitarios alfanuméricos", () => {
+    expect(
+      loginSchema.safeParse({ documentNumber: "U001", password: "x" }).success,
+    ).toBe(true);
+  });
+
+  it("rechaza documentos vacíos", () => {
     expect(
       loginSchema.safeParse({ documentNumber: "", password: "x" }).success,
     ).toBe(false);
     expect(
-      loginSchema.safeParse({ documentNumber: "2023A", password: "x" }).success,
+      loginSchema.safeParse({ documentNumber: "   ", password: "x" }).success,
     ).toBe(false);
   });
 

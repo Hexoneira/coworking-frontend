@@ -4,7 +4,7 @@ import { resolveProxyRedirect } from "@/features/auth/navigation";
 export default function proxy(request: NextRequest): NextResponse {
   const destination = resolveProxyRedirect(
     request.nextUrl.pathname,
-    request.cookies.has("cud_session"),
+    request.cookies.has("session"),
     request.nextUrl.search,
   );
 

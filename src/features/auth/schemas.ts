@@ -3,9 +3,8 @@ import { z } from "zod";
 const documentNumber = z
   .string()
   .trim()
-  .min(1, "Ingresa tu documento universitario.")
-  .max(32, "El documento no puede superar 32 caracteres.")
-  .regex(/^\d+$/, "El documento solo puede contener números.");
+  .min(1, "Ingresa tu documento o código universitario.")
+  .max(32, "El documento no puede superar 32 caracteres.");
 
 const currentPassword = z
   .string()

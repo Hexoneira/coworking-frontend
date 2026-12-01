@@ -19,10 +19,10 @@ export function LoginForm({ returnUrl }: Readonly<{ returnUrl?: string }>) {
     >
       {serverError ? <ServerErrorAlert error={serverError} /> : null}
       <Input
-        label="Documento universitario"
-        helperText="Ingresa solo números."
+        label="Documento o código universitario"
+        helperText="Usa el dato asignado por administración."
         error={errors.documentNumber?.message}
-        inputMode="numeric"
+        inputMode="text"
         autoComplete="username"
         {...form.register("documentNumber")}
       />

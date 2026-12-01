@@ -182,7 +182,7 @@ function buildUrl(
 export function createApiClient(config: ApiClientConfig = {}) {
   const baseUrl = config.baseUrl ?? "/api/v1";
   const fetchFn = config.fetchImpl ?? globalThis.fetch;
-  const csrfCookieName = config.csrfCookieName ?? "cud_csrf";
+  const csrfCookieName = config.csrfCookieName ?? "csrf_token";
   const idempotency = new IdempotencyKeyManager();
   let memoryCsrfToken: string | null = null;
 
@@ -192,9 +192,9 @@ export function createApiClient(config: ApiClientConfig = {}) {
 
   function getCsrfToken(): string | null {
     return (
-      memoryCsrfToken ??
       config.getCsrfToken?.() ??
-      readCookieFromDocument(csrfCookieName)
+      readCookieFromDocument(csrfCookieName) ??
+      memoryCsrfToken
     );
   }
 

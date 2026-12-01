@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { logout, type AuthApiClient } from "./services";
 import { toAuthErrorView, type AuthErrorView } from "./errors";
 
@@ -16,12 +17,14 @@ export function useLogout(options: { client?: AuthApiClient } = {}) {
     setError(null);
     try {
       await logout(options.client);
-    } catch (error_) {
-      setError(toAuthErrorView(error_));
-    } finally {
-      setIsPending(false);
       router.replace("/login");
       router.refresh();
+    } catch (error_) {
+      const view = toAuthErrorView(error_);
+      setError(view);
+      toast.error(view.title, { description: view.description });
+    } finally {
+      setIsPending(false);
     }
   }
 
