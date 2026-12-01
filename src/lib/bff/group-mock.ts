@@ -1,9 +1,8 @@
-import type { AllowedAuthPath, AllowedMethod, RouteParams } from "./allowlist";
-import { createProblem, problemJsonResponse } from "./problem-response";
-import { getMockSession } from "./auth-mock";
 import {
   createGroup,
   createMembership,
+  createUser,
+  deactivateUser,
   getGroup,
   getMembership,
   getMembershipHistory,
@@ -12,99 +11,34 @@ import {
   listGroups,
   listMemberships,
   listUsers,
+  reactivateUser,
+  resetUserPassword,
   updateGroup,
   updateMembership,
   updateUser,
   type Membership,
   type User,
 } from "./group-store";
+import { revokeUserSessions } from "./auth-mock";
 import type { components } from "@/lib/api/schema";
+import {
+  jsonNoStore,
+  paginate,
+  problem,
+  handleMockError,
+  parseBody,
+  requireMockActor,
+  isGlobalAdmin,
+  isStaff,
+  canManageGroup,
+  isGroupMember,
+  emptyNoStore,
+  type MockActor,
+  type MockRoute,
+} from "./mock-utils";
+import { readMockIdempotency, writeMockIdempotency } from "./mock-idempotency";
 
-type GroupRoute = {
-  path: AllowedAuthPath;
-  method: AllowedMethod;
-  params: RouteParams;
-};
-
-function jsonNoStore(body: unknown, status: number, requestId: string): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Request-Id": requestId,
-    },
-  });
-}
-
-function paginate<T>(items: T[], url: URL): { items: T[]; page: number; pageSize: number; totalItems: number; totalPages: number } {
-  const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
-  const pageSize = Math.min(100, Math.max(1, Number.parseInt(url.searchParams.get("pageSize") ?? "20", 10) || 20));
-  const totalItems = items.length;
-  const totalPages = Math.ceil(totalItems / pageSize);
-  const start = (page - 1) * pageSize;
-  return {
-    items: items.slice(start, start + pageSize),
-    page,
-    pageSize,
-    totalItems,
-    totalPages,
-  };
-}
-
-function isGlobalAdmin(actor: NonNullable<ReturnType<typeof getMockSession>>): boolean {
-  return actor.user.globalRole === "GLOBAL_ADMIN";
-}
-
-function isGroupAdmin(actor: NonNullable<ReturnType<typeof getMockSession>>, groupId: string): boolean {
-  return actor.memberships.some(
-    (membership) => membership.groupId === groupId && membership.groupRole === "GROUP_ADMIN" && membership.status === "ACTIVE",
-  );
-}
-
-function canManageGroup(actor: NonNullable<ReturnType<typeof getMockSession>>, groupId: string): boolean {
-  return isGlobalAdmin(actor) || isGroupAdmin(actor, groupId);
-}
-
-function isStaff(actor: NonNullable<ReturnType<typeof getMockSession>>): boolean {
-  return isGlobalAdmin(actor) || actor.user.globalRole === "SUPERVISOR" || actor.user.globalRole === "AUDITOR";
-}
-
-function isGroupMember(actor: NonNullable<ReturnType<typeof getMockSession>>, groupId: string): boolean {
-  return actor.memberships.some((membership) => membership.groupId === groupId && membership.status === "ACTIVE");
-}
-
-function problem(status: number, code: string, title: string, instance: string, requestId: string): Response {
-  return problemJsonResponse(
-    createProblem({
-      status,
-      code,
-      title,
-      detail: title,
-      instance,
-      requestId,
-    }),
-  );
-}
-
-function handleKnownError(error: unknown, instance: string, requestId: string): Response {
-  const code = error instanceof Error ? error.message : "INTERNAL_ERROR";
-  const definitions: Record<string, { status: number; title: string }> = {
-    GROUP_NOT_FOUND: { status: 404, title: "Grupo no encontrado" },
-    USER_NOT_FOUND: { status: 404, title: "Usuario no encontrado" },
-    INITIAL_ADMIN_NOT_FOUND: { status: 404, title: "Administrador inicial no encontrado" },
-    MULTIPLE_ACTIVE_MEMBERSHIPS: { status: 409, title: "El usuario ya tiene una membresía activa" },
-    GROUP_ADMIN_LIMIT_EXCEEDED: { status: 409, title: "El grupo ya tiene dos administradores" },
-    LAST_GROUP_ADMIN_REQUIRED: { status: 409, title: "No se puede retirar al último administrador" },
-    GROUP_INACTIVE: { status: 409, title: "El grupo está inactivo" },
-  };
-  const definition = definitions[code] ?? { status: 500, title: "No fue posible completar la operación" };
-  return problem(definition.status, code, definition.title, instance, requestId);
-}
-
-function parseBody(request: Request): Promise<Record<string, unknown>> {
-  return request.json().catch(() => ({})) as Promise<Record<string, unknown>>;
-}
+type GroupRoute = MockRoute;
 
 export async function handleGroupMock(params: {
   request: Request;
@@ -113,21 +47,13 @@ export async function handleGroupMock(params: {
 }): Promise<Response> {
   const { request, route, requestId } = params;
   const instance = `/api/v1${route.path}`;
-  const actor = getMockSession(request.headers.get("cookie"));
 
-  if (!actor) {
-    return problem(401, "SESSION_EXPIRED", "Sesión no válida o expirada", instance, requestId);
-  }
-
-  if (actor.requiresPasswordChange) {
-    return problem(403, "PASSWORD_CHANGE_REQUIRED", "Debes actualizar tu contraseña temporal antes de continuar", instance, requestId);
-  }
-
-  if (route.method !== "GET" && request.headers.get("x-csrf-token") !== actor.csrfToken) {
-    return problem(403, "CSRF_VALIDATION_FAILED", "Token CSRF ausente o inválido", instance, requestId);
-  }
+  const actorOrResponse = requireMockActor(request, route, requestId);
+  if (actorOrResponse instanceof Response) return actorOrResponse;
+  const actor: MockActor = actorOrResponse;
 
   const url = new URL(request.url);
+  const idempotencyKey = request.headers.get("idempotency-key");
 
   try {
     if (route.path === "/users" && route.method === "GET") {
@@ -142,7 +68,13 @@ export async function handleGroupMock(params: {
     }
 
     if (route.path === "/users" && route.method === "POST") {
-      return problem(403, "PERMISSION_DENIED", "La creación de usuarios se habilita en el siguiente corte", instance, requestId);
+      if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede crear usuarios", instance, requestId);
+      const body = await parseBody(request);
+      const existing = readMockIdempotency({ actorId: actor.user.id, operation: "createUser", key: idempotencyKey ?? null, body });
+      if (existing) return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
+      const user = createUser(body as components["schemas"]["CreateUserRequest"]);
+      writeMockIdempotency({ actorId: actor.user.id, operation: "createUser", key: idempotencyKey ?? "", requestBody: body, body: user, status: 201 });
+      return jsonNoStore(user, 201, requestId);
     }
 
     if (route.path === "/users/{userId}" && route.method === "GET") {
@@ -157,7 +89,52 @@ export async function handleGroupMock(params: {
 
     if (route.path === "/users/{userId}" && route.method === "PATCH") {
       if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede editar usuarios", instance, requestId);
-      const user = updateUser(route.params.userId ?? "", await parseBody(request));
+      const body = await parseBody(request);
+      const user = updateUser(route.params.userId ?? "", body);
+      if (!user) return problem(404, "NOT_FOUND", "Usuario no encontrado", instance, requestId);
+      return jsonNoStore(user, 200, requestId);
+    }
+
+    if (route.path === "/users/{userId}/deactivate" && route.method === "POST") {
+      if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede desactivar usuarios", instance, requestId);
+      const userId = route.params.userId ?? "";
+      const user = deactivateUser(userId);
+      if (!user) return problem(404, "NOT_FOUND", "Usuario no encontrado", instance, requestId);
+      revokeUserSessions(userId);
+      return emptyNoStore(204, requestId);
+    }
+
+    if (route.path === "/users/{userId}/reactivate" && route.method === "POST") {
+      if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede reactivar usuarios", instance, requestId);
+      const user = reactivateUser(route.params.userId ?? "");
+      if (!user) return problem(404, "NOT_FOUND", "Usuario no encontrado", instance, requestId);
+      return emptyNoStore(204, requestId);
+    }
+
+    if (route.path === "/users/{userId}/password-reset" && route.method === "POST") {
+      if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede restablecer contraseñas", instance, requestId);
+      const userId = route.params.userId ?? "";
+      const user = getUser(userId);
+      if (!user) return problem(404, "NOT_FOUND", "Usuario no encontrado", instance, requestId);
+      resetUserPassword(userId);
+      revokeUserSessions(userId);
+      return emptyNoStore(204, requestId);
+    }
+
+    if (route.path === "/users/me" && route.method === "GET") {
+      const user = getUser(actor.user.id);
+      if (!user) return problem(404, "NOT_FOUND", "Usuario no encontrado", instance, requestId);
+      return jsonNoStore(user, 200, requestId);
+    }
+
+    if (route.path === "/users/me" && route.method === "PATCH") {
+      const body = await parseBody(request);
+      const allowedFields = ["firstName", "lastName", "email"] as const;
+      const filteredBody: Record<string, unknown> = {};
+      for (const key of allowedFields) {
+        if (key in body) filteredBody[key] = body[key];
+      }
+      const user = updateUser(actor.user.id, filteredBody);
       if (!user) return problem(404, "NOT_FOUND", "Usuario no encontrado", instance, requestId);
       return jsonNoStore(user, 200, requestId);
     }
@@ -169,7 +146,10 @@ export async function handleGroupMock(params: {
     if (route.path === "/groups" && route.method === "POST") {
       if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede crear grupos", instance, requestId);
       const body = await parseBody(request);
+      const existing = readMockIdempotency({ actorId: actor.user.id, operation: "createGroup", key: idempotencyKey ?? null, body });
+      if (existing) return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
       const group = createGroup(body as components["schemas"]["CreateGroupRequest"]);
+      writeMockIdempotency({ actorId: actor.user.id, operation: "createGroup", key: idempotencyKey ?? "", requestBody: body, body: group, status: 201 });
       return jsonNoStore(group, 201, requestId);
     }
 
@@ -181,7 +161,8 @@ export async function handleGroupMock(params: {
 
     if (route.path === "/groups/{groupId}" && route.method === "PATCH") {
       if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede editar grupos", instance, requestId);
-      const group = updateGroup(route.params.groupId ?? "", await parseBody(request));
+      const body = await parseBody(request);
+      const group = updateGroup(route.params.groupId ?? "", body);
       if (!group) return problem(404, "NOT_FOUND", "Grupo no encontrado", instance, requestId);
       return jsonNoStore(group, 200, requestId);
     }
@@ -212,7 +193,10 @@ export async function handleGroupMock(params: {
         return problem(403, "PERMISSION_DENIED", "No eres administrador del grupo ni global", instance, requestId);
       }
       const body = await parseBody(request);
+      const existing = readMockIdempotency({ actorId: actor.user.id, operation: `createMembership:${groupId}`, key: idempotencyKey ?? null, body });
+      if (existing) return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
       const membership = createMembership(groupId, body as components["schemas"]["CreateMembershipRequest"]);
+      writeMockIdempotency({ actorId: actor.user.id, operation: `createMembership:${groupId}`, key: idempotencyKey ?? "", requestBody: body, body: membership, status: 201 });
       return jsonNoStore(membership, 201, requestId);
     }
 
@@ -251,6 +235,9 @@ export async function handleGroupMock(params: {
 
     return problem(404, "NOT_FOUND", "Endpoint no habilitado", instance, requestId);
   } catch (error) {
-    return handleKnownError(error, instance, requestId);
+    return handleMockError(error, instance, requestId, {
+      USER_DOCUMENT_EXISTS: { status: 409, title: "El documento ya está registrado" },
+      USER_EMAIL_EXISTS: { status: 409, title: "El correo ya está registrado" },
+    });
   }
 }

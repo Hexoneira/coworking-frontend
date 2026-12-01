@@ -88,6 +88,21 @@ export function handleMockError(
   return problem(definition.status, code, definition.title, instance, requestId);
 }
 
+export function emptyNoStore(
+  status: number,
+  requestId: string,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  return new Response(null, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Request-Id": requestId,
+      ...extraHeaders,
+    },
+  });
+}
+
 export function parseBody(request: Request): Promise<Record<string, unknown>> {
   return request.json().catch(() => ({})) as Promise<Record<string, unknown>>;
 }
