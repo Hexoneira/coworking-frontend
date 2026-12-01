@@ -1,6 +1,9 @@
 import { handleAuthBffRequest } from "./auth-handler";
 import { resetAuthMockSessions } from "./auth-mock";
 import { resetMockIdempotency } from "./mock-idempotency";
+import { handleIncidentMock } from "./incident-mock";
+import type { Incident } from "./incident-store";
+import type { components } from "@/lib/api/schema";
 import type { AllowedAuthPath, AllowedMethod, RouteParams } from "./allowlist";
 
 export const MOCK_ENV = {
@@ -103,6 +106,53 @@ export function createTestRequest(
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+export function createTestUserPayload(
+  overrides: Partial<components["schemas"]["CreateUserRequest"]> = {},
+): components["schemas"]["CreateUserRequest"] {
+  return {
+    documentNumber: "20242020055",
+    firstName: "Nuevo",
+    lastName: "Usuario",
+    email: "nuevo@udistrital.edu.co",
+    globalRole: "MEMBER",
+    primaryGroupId: "",
+    temporaryPassword: crypto.randomUUID(),
+    ...overrides,
+  };
+}
+
+export async function createTestIncident(
+  session: MockTestSession,
+  overrides: Record<string, unknown> = {},
+): Promise<Incident> {
+  const response = await handleIncidentMock({
+    request: createTestRequest("/incidents", "POST", {}, session, {
+      type: "DAMAGE",
+      description: "Incidente de prueba",
+      occurredAt: "2026-11-27T14:00:00Z",
+      ...overrides,
+    }),
+    route: { path: "/incidents", method: "POST", params: {} },
+    requestId: "req_test_incident",
+  });
+  if (response.status !== 201) throw new Error(`Incident creation failed: ${await response.text()}`);
+  return response.json() as Promise<Incident>;
+}
+
+export function transitionTestIncident(params: {
+  path: "/incidents/{incidentId}/activate" | "/incidents/{incidentId}/settle" | "/incidents/{incidentId}/annul";
+  incidentId: string;
+  session: MockTestSession;
+  body?: unknown;
+  requestId?: string;
+}): Promise<Response> {
+  return handleIncidentMock({
+    request: createTestRequest(params.path, "POST", { incidentId: params.incidentId }, params.session, params.body),
+    route: { path: params.path, method: "POST", params: { incidentId: params.incidentId } },
+    requestId: params.requestId ?? "req_test_transition",
   });
 }
 

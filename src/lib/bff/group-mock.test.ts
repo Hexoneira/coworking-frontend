@@ -3,7 +3,7 @@ import { handleAuthBffRequest } from "./auth-handler";
 import { handleGroupMock } from "./group-mock";
 import { getMockSession } from "./auth-mock";
 import { getUserTemporaryPassword, resetGroupMockState } from "./group-store";
-import { createTestRequest as groupRequest, loginMockUser as login, MOCK_ENV, resetMockTestAuth } from "./test-utils";
+import { createTestRequest as groupRequest, createTestUserPayload, loginMockUser as login, MOCK_ENV, resetMockTestAuth } from "./test-utils";
 
 beforeEach(() => {
   process.env.MOCK_MEMBER_PASSWORD = "clave-temporal-segura";
@@ -224,15 +224,7 @@ describe("user management", () => {
   it("superadmin puede crear usuario con contraseña temporal (201 sin temporaryPassword en respuesta)", async () => {
     const session = await login("1000000001", "temporal-admin-2026");
     const created = await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, {
-        documentNumber: "20242020055",
-        firstName: "Nuevo",
-        lastName: "Usuario",
-        email: "nuevo@udistrital.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "secreto-temporal-123456",
-      }, undefined, "idem-create-user-1"),
+      request: groupRequest("/users", "POST", {}, session, createTestUserPayload(), undefined, "idem-create-user-1"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_create_user",
     });
@@ -247,15 +239,7 @@ describe("user management", () => {
   it("rechaza crear usuario con documento duplicado", async () => {
     const session = await login("1000000001", "temporal-admin-2026");
     await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, {
-        documentNumber: "20242020055",
-        firstName: "Nuevo",
-        lastName: "Usuario",
-        email: "nuevo@udistrital.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "secreto-temporal-123456",
-      }, undefined, "idem-create-user-2"),
+      request: groupRequest("/users", "POST", {}, session, createTestUserPayload(), undefined, "idem-create-user-2"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_create_user_2",
     });
@@ -279,28 +263,12 @@ describe("user management", () => {
   it("rechaza crear usuario con email duplicado", async () => {
     const session = await login("1000000001", "temporal-admin-2026");
     await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, {
-        documentNumber: "20242020056",
-        firstName: "Nuevo",
-        lastName: "Usuario",
-        email: "nuevo2@udistrital.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "secreto-temporal-123456",
-      }, undefined, "idem-create-user-4"),
+      request: groupRequest("/users", "POST", {}, session, createTestUserPayload({ documentNumber: "20242020056", email: "nuevo2@udistrital.edu.co" }), undefined, "idem-create-user-4"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_create_user_4",
     });
     const duplicate = await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, {
-        documentNumber: "20242020057",
-        firstName: "Otro",
-        lastName: "Usuario",
-        email: "nuevo2@udistrital.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "secreto-temporal-654321",
-      }, undefined, "idem-create-user-5"),
+      request: groupRequest("/users", "POST", {}, session, createTestUserPayload({ documentNumber: "20242020057", firstName: "Otro", email: "nuevo2@udistrital.edu.co", temporaryPassword: "secreto-temporal-654321" }), undefined, "idem-create-user-5"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_create_user_5",
     });
@@ -311,15 +279,7 @@ describe("user management", () => {
   it("solo superadmin puede crear usuarios", async () => {
     const groupAdmin = await login("1000000002", "grupo-admin-2026");
     const forbidden = await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, groupAdmin, {
-        documentNumber: "20242020058",
-        firstName: "Nuevo",
-        lastName: "Usuario",
-        email: "nuevo3@udistrital.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "secreto-temporal-123456",
-      }, undefined, "idem-create-user-6"),
+      request: groupRequest("/users", "POST", {}, groupAdmin, createTestUserPayload({ documentNumber: "20242020058", email: "nuevo3@udistrital.edu.co" }), undefined, "idem-create-user-6"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_create_user_6",
     });
@@ -389,15 +349,7 @@ describe("user management", () => {
   it("usuario creado puede hacer login con contraseña temporal y debe cambiarla", async () => {
     const session = await login("1000000001", "temporal-admin-2026");
     const createResp = await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, {
-        documentNumber: "20242020060",
-        firstName: "Login",
-        lastName: "Test",
-        email: "login@test.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "temporal-segura-123456",
-      }, undefined, "idem-create-user-login"),
+      request: groupRequest("/users", "POST", {}, session, createTestUserPayload({ documentNumber: "20242020060", firstName: "Login", lastName: "Test", email: "login@test.edu.co", temporaryPassword: "temporal-segura-123456" }), undefined, "idem-create-user-login"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_create_for_login",
     });
@@ -425,15 +377,7 @@ describe("user management", () => {
   it("cambio de contraseña persiste para futuros logins", async () => {
     const session = await login("1000000001", "temporal-admin-2026");
     const createResp = await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, {
-        documentNumber: "20242020061",
-        firstName: "Persist",
-        lastName: "Test",
-        email: "persist@test.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "temporal-segura-123456",
-      }, undefined, "idem-create-user-persist"),
+      request: groupRequest("/users", "POST", {}, session, createTestUserPayload({ documentNumber: "20242020061", firstName: "Persist", lastName: "Test", email: "persist@test.edu.co", temporaryPassword: "temporal-segura-123456" }), undefined, "idem-create-user-persist"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_create_for_persist",
     });
@@ -525,15 +469,13 @@ describe("user management", () => {
 
   it("idempotencia funciona en crear usuario", async () => {
     const session = await login("1000000001", "temporal-admin-2026");
-    const body = {
+    const body = createTestUserPayload({
       documentNumber: "20242020060",
       firstName: "Idem",
       lastName: "Test",
       email: "idem@udistrital.edu.co",
-      globalRole: "MEMBER",
-      primaryGroupId: "",
       temporaryPassword: "secreto-temporal-123456",
-    };
+    });
     const created = await handleGroupMock({
       request: groupRequest("/users", "POST", {}, session, body, undefined, "idem-create-user-7"),
       route: { path: "/users", method: "POST", params: {} },
@@ -599,28 +541,12 @@ describe("user management", () => {
   it("idempotencia rechaza cuerpo diferente con misma clave", async () => {
     const session = await login("1000000001", "temporal-admin-2026");
     await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, {
-        documentNumber: "20242020062",
-        firstName: "Idem",
-        lastName: "Conflict",
-        email: "conflict@udistrital.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "secreto-temporal-123456",
-      }, undefined, "idem-conflict-key"),
+      request: groupRequest("/users", "POST", {}, session, createTestUserPayload({ documentNumber: "20242020062", firstName: "Idem", lastName: "Conflict", email: "conflict@udistrital.edu.co", temporaryPassword: "secreto-temporal-123456" }), undefined, "idem-conflict-key"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_idem_conflict_1",
     });
     const conflict = await handleGroupMock({
-      request: groupRequest("/users", "POST", {}, session, {
-        documentNumber: "20242020063",
-        firstName: "Otro",
-        lastName: "Conflict",
-        email: "conflict@udistrital.edu.co",
-        globalRole: "MEMBER",
-        primaryGroupId: "",
-        temporaryPassword: "secreto-temporal-654321",
-      }, undefined, "idem-conflict-key"),
+      request: groupRequest("/users", "POST", {}, session, createTestUserPayload({ documentNumber: "20242020063", firstName: "Otro", lastName: "Conflict", email: "conflict@udistrital.edu.co", temporaryPassword: "secreto-temporal-654321" }), undefined, "idem-conflict-key"),
       route: { path: "/users", method: "POST", params: {} },
       requestId: "req_idem_conflict_2",
     });
