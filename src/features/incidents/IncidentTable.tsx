@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { formatIncidentDate, formatIncidentDateTime } from "./date-format";
-import type { Incident } from "./api";
+import { getIncidentStatusLabel, getIncidentStatusTone, getIncidentTypeLabel, type Incident } from "./api";
 
 interface IncidentTableProps {
   incidents: Incident[];
@@ -114,6 +114,42 @@ interface IncidentRowProps {
   canManage: boolean;
 }
 
+function IncidentActions({
+  incident,
+  onViewDetail,
+  onActivate,
+  onSettle,
+  onAnnul,
+  canManage,
+  className = "",
+}: IncidentRowProps & { className?: string }) {
+  const canActivate = canManage && incident.status === "UNDER_REVIEW";
+  const canSettleOrAnnul = canManage && incident.status === "ACTIVE";
+
+  return (
+    <div className={`flex items-center justify-end gap-2 ${className}`.trim()}>
+      <Button variant="ghost" size="sm" onClick={() => onViewDetail(incident)} className="h-8 px-3 text-xs">
+        Ver
+      </Button>
+      {canActivate && onActivate ? (
+        <Button variant="primary" size="sm" onClick={() => onActivate(incident)} className="h-8 px-3 text-xs">
+          Activar
+        </Button>
+      ) : null}
+      {canSettleOrAnnul && onSettle ? (
+        <Button variant="secondary" size="sm" onClick={() => onSettle(incident)} className="h-8 px-3 text-xs">
+          Saldar
+        </Button>
+      ) : null}
+      {canSettleOrAnnul && onAnnul ? (
+        <Button variant="ghost" size="sm" onClick={() => onAnnul(incident)} className="h-8 px-3 text-xs text-cud-danger">
+          Anular
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function IncidentRow({
   incident,
   onViewDetail,
@@ -122,9 +158,7 @@ function IncidentRow({
   onAnnul,
   canManage,
 }: IncidentRowProps) {
-  const statusTone = getStatusTone(incident.status);
-  const canActivate = canManage && incident.status === "UNDER_REVIEW";
-  const canSettleOrAnnul = canManage && incident.status === "ACTIVE";
+  const statusTone = getIncidentStatusTone(incident.status);
 
   return (
     <tr className="border-b border-cud-border/50 hover:bg-cud-surface-muted/50 transition-colors">
@@ -138,46 +172,14 @@ function IncidentRow({
         <StatusBadge tone={statusTone}>{getIncidentStatusLabel(incident.status)}</StatusBadge>
       </td>
       <td className="px-2 py-3 text-right">
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onViewDetail(incident)}
-            className="h-8 px-3 text-xs"
-          >
-            Ver
-          </Button>
-          {canActivate && onActivate && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => onActivate(incident)}
-              className="h-8 px-3 text-xs"
-            >
-              Activar
-            </Button>
-          )}
-          {canSettleOrAnnul && onSettle && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onSettle(incident)}
-              className="h-8 px-3 text-xs"
-            >
-              Saldar
-            </Button>
-          )}
-          {canSettleOrAnnul && onAnnul && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onAnnul(incident)}
-              className="h-8 px-3 text-xs text-cud-danger"
-            >
-              Anular
-            </Button>
-          )}
-        </div>
+        <IncidentActions
+          incident={incident}
+          onViewDetail={onViewDetail}
+          onActivate={onActivate}
+          onSettle={onSettle}
+          onAnnul={onAnnul}
+          canManage={canManage}
+        />
       </td>
     </tr>
   );
@@ -200,9 +202,7 @@ function IncidentCard({
   onAnnul,
   canManage,
 }: IncidentCardProps) {
-  const statusTone = getStatusTone(incident.status);
-  const canActivate = canManage && incident.status === "UNDER_REVIEW";
-  const canSettleOrAnnul = canManage && incident.status === "ACTIVE";
+  const statusTone = getIncidentStatusTone(incident.status);
 
   return (
     <li className="py-4">
@@ -224,93 +224,16 @@ function IncidentCard({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onViewDetail(incident)}
-            className="h-8 px-3 text-xs"
-          >
-            Ver
-          </Button>
-          {canActivate && onActivate && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => onActivate(incident)}
-              className="h-8 px-3 text-xs"
-            >
-              Activar
-            </Button>
-          )}
-          {canSettleOrAnnul && onSettle && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onSettle(incident)}
-              className="h-8 px-3 text-xs"
-            >
-              Saldar
-            </Button>
-          )}
-          {canSettleOrAnnul && onAnnul && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onAnnul(incident)}
-              className="h-8 px-3 text-xs text-cud-danger"
-            >
-              Anular
-            </Button>
-          )}
-        </div>
+        <IncidentActions
+          incident={incident}
+          onViewDetail={onViewDetail}
+          onActivate={onActivate}
+          onSettle={onSettle}
+          onAnnul={onAnnul}
+          canManage={canManage}
+          className="shrink-0"
+        />
       </div>
     </li>
   );
-}
-
-function getStatusTone(status: Incident["status"]): "success" | "warning" | "danger" | "info" {
-  switch (status) {
-    case "ACTIVE":
-      return "danger";
-    case "SETTLED":
-      return "success";
-    case "ANNULLED":
-      return "info";
-    case "UNDER_REVIEW":
-    default:
-      return "warning";
-  }
-}
-
-function getIncidentStatusLabel(status: Incident["status"]): string {
-  switch (status) {
-    case "UNDER_REVIEW":
-      return "En revisión";
-    case "ACTIVE":
-      return "Activa";
-    case "SETTLED":
-      return "Saldada";
-    case "ANNULLED":
-      return "Anulada";
-    default:
-      return status;
-  }
-}
-
-function getIncidentTypeLabel(type: Incident["type"]): string {
-  switch (type) {
-    case "DELAY":
-      return "Retraso";
-    case "CONDUCT":
-      return "Conducta";
-    case "DAMAGE":
-      return "Daño";
-    case "LOSS":
-      return "Pérdida";
-    case "NOAUT":
-      return "Acceso no autorizado";
-    default:
-      return type;
-  }
 }
