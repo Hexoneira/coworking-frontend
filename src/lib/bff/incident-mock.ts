@@ -12,7 +12,7 @@ import {
   type ResponsibilityBasis,
   type NewIncident,
 } from "./incident-store";
-import { readMockIdempotency, writeMockIdempotency } from "./mock-idempotency";
+import { runMockIdempotent } from "./mock-idempotency";
 import {
   handleMockError,
   isGlobalAdmin,
@@ -151,16 +151,6 @@ export async function handleIncidentMock(params: {
 
       const body = await parseBody(request);
 
-      const existing = readMockIdempotency({
-        actorId: actor.user.id,
-        operation: "createIncident",
-        key: idempotencyKey,
-        body,
-      });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
       const type = body.type as IncidentType;
       const description = body.description as string;
       const occurredAt = body.occurredAt as string;
@@ -203,18 +193,15 @@ export async function handleIncidentMock(params: {
         spaceId: spaceId ?? null,
       };
 
-      const incident = createIncidentRecord(newIncident);
-
-      writeMockIdempotency({
+      const result = await runMockIdempotent({
         actorId: actor.user.id,
         operation: "createIncident",
-        key: idempotencyKey!,
+        key: idempotencyKey,
         requestBody: body,
-        body: incident,
         status: 201,
+        produce: () => createIncidentRecord(newIncident),
       });
-
-      return jsonNoStore(incident, 201, requestId);
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/incidents/{incidentId}" && route.method === "GET") {

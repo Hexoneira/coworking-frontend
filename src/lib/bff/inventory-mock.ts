@@ -18,7 +18,7 @@ import {
 } from "./inventory-store";
 import { getSpaceRecord, listSpaceRecords, saveSpaceRecord } from "./spatial-store";
 import { createIncidentRecord } from "./incident-store";
-import { readMockIdempotency, writeMockIdempotency } from "./mock-idempotency";
+import { runMockIdempotent } from "./mock-idempotency";
 import {
   canManageGroup,
   handleMockError,
@@ -82,14 +82,15 @@ export async function handleInventoryMock(params: {
       const description = (body.description as string)?.trim();
       if (!name || !description) return problem(422, "VALIDATION_ERROR", "Nombre y descripción son obligatorios", instance, requestId);
 
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: "createCategory", key: idempotencyKey, body });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
-      const category = createCategoryRecord(name, description);
-      writeMockIdempotency({ actorId: actor.user.id, operation: "createCategory", key: idempotencyKey!, requestBody: body, body: category, status: 201 });
-      return jsonNoStore(category, 201, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: "createCategory",
+        key: idempotencyKey,
+        requestBody: body,
+        status: 201,
+        produce: () => createCategoryRecord(name, description),
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/categories/{categoryId}" && route.method === "PATCH") {
@@ -127,24 +128,28 @@ export async function handleInventoryMock(params: {
     if (route.path === "/spaces" && route.method === "POST") {
       if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede crear espacios", instance, requestId);
       const body = await parseBody(request);
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: "createSpace", key: idempotencyKey, body });
-      if (existing) return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
       const payload = body as unknown as components["schemas"]["CreateSpaceRequest"];
       const type = SPACE_TYPE_BY_ID[payload.typeId];
       if (!payload.name?.trim() || !type || !payload.locationId || !["RESERVABLE", "FREE_ACCESS"].includes(payload.usageMode) || !Number.isInteger(payload.capacity) || payload.capacity < 1) {
         return problem(422, "VALIDATION_ERROR", "Nombre, tipo, capacidad, modalidad y ubicación deben ser válidos", instance, requestId);
       }
-      const space = saveSpaceRecord({
-        id: nextSpaceId(),
-        name: payload.name.trim(),
-        type,
-        capacity: payload.capacity,
-        usageMode: payload.usageMode,
-        operationalStatus: "OPERATIONAL",
-        locationId: payload.locationId,
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: "createSpace",
+        key: idempotencyKey,
+        requestBody: body,
+        status: 201,
+        produce: () => saveSpaceRecord({
+          id: nextSpaceId(),
+          name: payload.name.trim(),
+          type,
+          capacity: payload.capacity,
+          usageMode: payload.usageMode,
+          operationalStatus: "OPERATIONAL",
+          locationId: payload.locationId,
+        }),
       });
-      writeMockIdempotency({ actorId: actor.user.id, operation: "createSpace", key: idempotencyKey!, requestBody: body, body: space, status: 201 });
-      return jsonNoStore(space, 201, requestId);
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/spaces/{spaceId}" && route.method === "GET") {
@@ -196,11 +201,6 @@ export async function handleInventoryMock(params: {
 
       const body = await parseBody(request);
 
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: `createObject:${groupId}`, key: idempotencyKey, body });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
       const categoryId = body.categoryId as string;
       const name = (body.name as string)?.trim();
       const serialNumber = (body.serialNumber as string)?.trim();
@@ -219,12 +219,19 @@ export async function handleInventoryMock(params: {
       const cat = getCategoryRecord(categoryId);
       if (!cat) return problem(404, "NOT_FOUND", "Categoría no encontrada", instance, requestId);
 
-      const existingSerial = [...listObjectRecords()].find((obj) => obj.serialNumber === serialNumber);
-      if (existingSerial) return problem(409, "VALIDATION_ERROR", "El número de serie ya existe", instance, requestId);
-
-      const object = createObjectRecord(groupId, { categoryId, name, serialNumber, allowsExternalLoan, estimatedValue, currency });
-      writeMockIdempotency({ actorId: actor.user.id, operation: `createObject:${groupId}`, key: idempotencyKey!, requestBody: body, body: object, status: 201 });
-      return jsonNoStore(object, 201, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: `createObject:${groupId}`,
+        key: idempotencyKey,
+        requestBody: body,
+        status: 201,
+        produce: () => {
+          const existingSerial = listObjectRecords().find((obj) => obj.serialNumber === serialNumber);
+          if (existingSerial) throw new Error("VALIDATION_ERROR");
+          return createObjectRecord(groupId, { categoryId, name, serialNumber, allowsExternalLoan, estimatedValue, currency });
+        },
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/objects/{objectId}" && route.method === "GET") {
@@ -348,18 +355,19 @@ export async function handleInventoryMock(params: {
         return problem(422, "VALIDATION_ERROR", "dueAt no puede ser mayor a 7 días desde ahora", instance, requestId);
       }
 
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: "createLoan", key: idempotencyKey, body });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
-      const result = createLoanRecord(actor.user.id, borrowerGroupId, objectId, dueAt);
-      if ("error" in result) {
-        return problem(result.code === "NOT_FOUND" ? 404 : 409, result.code, result.error, instance, requestId);
-      }
-
-      writeMockIdempotency({ actorId: actor.user.id, operation: "createLoan", key: idempotencyKey!, requestBody: body, body: result, status: 201 });
-      return jsonNoStore(result, 201, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: "createLoan",
+        key: idempotencyKey,
+        requestBody: body,
+        status: 201,
+        produce: () => {
+          const created = createLoanRecord(actor.user.id, borrowerGroupId, objectId, dueAt);
+          if ("error" in created) throw new Error(created.code);
+          return created;
+        },
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/loans/{loanId}" && route.method === "GET") {
@@ -399,36 +407,33 @@ export async function handleInventoryMock(params: {
       }
       if (!observations) return problem(422, "VALIDATION_ERROR", "Las observaciones son obligatorias", instance, requestId);
 
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: `returnLoan:${loanId}`, key: idempotencyKey, body });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
-      if (loan.status !== "ACTIVE" || loan.returnedAt !== null) {
-        return problem(409, "INVALID_LOAN_STATE", "El préstamo ya está cerrado o cancelado", instance, requestId);
-      }
-
-      const result = returnLoanRecord(loanId, outcome, observations);
-      if ("error" in result) {
-        return problem(result.code === "INVALID_LOAN_STATE" ? 409 : 404, result.code, result.error, instance, requestId);
-      }
-
-      if (result.incidentCreated) {
-        createIncidentRecord({
-          type: outcome === "DAMAGED" ? "DAMAGE" : "LOSS",
-          description: observations,
-          occurredAt: new Date().toISOString(),
-          responsibleUserId: loan.borrowerId,
-          responsibilityBasis: "DIRECT",
-          relatedLoanId: loanId,
-          objectId: loan.objectId,
-          spaceId: null,
-          relatedInvitationId: null,
-        });
-      }
-
-      writeMockIdempotency({ actorId: actor.user.id, operation: `returnLoan:${loanId}`, key: idempotencyKey!, requestBody: body, body: result, status: 200 });
-      return jsonNoStore(result, 200, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: `returnLoan:${loanId}`,
+        key: idempotencyKey,
+        requestBody: body,
+        status: 200,
+        produce: () => {
+          if (loan.status !== "ACTIVE" || loan.returnedAt !== null) throw new Error("INVALID_LOAN_STATE");
+          const returned = returnLoanRecord(loanId, outcome, observations);
+          if ("error" in returned) throw new Error(returned.code);
+          if (returned.incidentCreated) {
+            createIncidentRecord({
+              type: outcome === "DAMAGED" ? "DAMAGE" : "LOSS",
+              description: observations,
+              occurredAt: new Date().toISOString(),
+              responsibleUserId: loan.borrowerId,
+              responsibilityBasis: "DIRECT",
+              relatedLoanId: loanId,
+              objectId: loan.objectId,
+              spaceId: null,
+              relatedInvitationId: null,
+            });
+          }
+          return returned;
+        },
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/loans/{loanId}/cancel" && route.method === "POST") {
@@ -438,23 +443,21 @@ export async function handleInventoryMock(params: {
       const loan = getLoanRecord(loanId);
       if (!loan) return problem(404, "NOT_FOUND", "Préstamo no encontrado", instance, requestId);
 
-      if (loan.status !== "ACTIVE" || loan.returnedAt !== null) {
-        return problem(409, "INVALID_LOAN_STATE", "Solo se puede anular un préstamo activo sin entrega física", instance, requestId);
-      }
-
       const body = await parseBody(request);
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: `cancelLoan:${loanId}`, key: idempotencyKey, body });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
-      const result = cancelLoanRecord(loanId);
-      if ("error" in result) {
-        return problem(409, result.code, result.error, instance, requestId);
-      }
-
-      writeMockIdempotency({ actorId: actor.user.id, operation: `cancelLoan:${loanId}`, key: idempotencyKey!, requestBody: body, body: result, status: 200 });
-      return jsonNoStore(result, 200, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: `cancelLoan:${loanId}`,
+        key: idempotencyKey,
+        requestBody: body,
+        status: 200,
+        produce: () => {
+          if (loan.status !== "ACTIVE" || loan.returnedAt !== null) throw new Error("INVALID_LOAN_STATE");
+          const cancelled = cancelLoanRecord(loanId);
+          if ("error" in cancelled) throw new Error(cancelled.code);
+          return cancelled;
+        },
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/users/me/loans" && route.method === "GET") {

@@ -1,4 +1,4 @@
-import { readMockIdempotency, writeMockIdempotency } from "./mock-idempotency";
+import { readMockIdempotency, runMockIdempotent, writeMockIdempotency } from "./mock-idempotency";
 import {
   createReservationRecord,
   listReservationRecords,
@@ -114,14 +114,15 @@ export async function handleReservationMock(params: {
         return problem(400, "VALIDATION_ERROR", "Faltan campos obligatorios", instance, requestId);
       }
 
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: "createReservation", key: idempotencyKey, body: payload });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
-      const reservation = createReservationRecord(actor.user.id, payload, idempotencyKey ?? undefined);
-      writeMockIdempotency({ actorId: actor.user.id, operation: "createReservation", key: idempotencyKey!, requestBody: payload, body: reservation, status: 201 });
-      return jsonNoStore(reservation, 201, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: "createReservation",
+        key: idempotencyKey,
+        requestBody: payload,
+        status: 201,
+        produce: () => createReservationRecord(actor.user.id, payload, idempotencyKey ?? undefined),
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/reservations/{reservationId}" && route.method === "GET") {

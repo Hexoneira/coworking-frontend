@@ -36,7 +36,7 @@ import {
   type MockActor,
   type MockRoute,
 } from "./mock-utils";
-import { readMockIdempotency, writeMockIdempotency } from "./mock-idempotency";
+import { runMockIdempotent } from "./mock-idempotency";
 
 type GroupRoute = MockRoute;
 
@@ -70,11 +70,15 @@ export async function handleGroupMock(params: {
     if (route.path === "/users" && route.method === "POST") {
       if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede crear usuarios", instance, requestId);
       const body = await parseBody(request);
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: "createUser", key: idempotencyKey ?? null, body });
-      if (existing) return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      const user = createUser(body as components["schemas"]["CreateUserRequest"]);
-      writeMockIdempotency({ actorId: actor.user.id, operation: "createUser", key: idempotencyKey ?? "", requestBody: body, body: user, status: 201 });
-      return jsonNoStore(user, 201, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: "createUser",
+        key: idempotencyKey,
+        requestBody: body,
+        status: 201,
+        produce: () => createUser(body as components["schemas"]["CreateUserRequest"]),
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/users/{userId}" && route.method === "GET") {
@@ -146,11 +150,15 @@ export async function handleGroupMock(params: {
     if (route.path === "/groups" && route.method === "POST") {
       if (!isGlobalAdmin(actor)) return problem(403, "PERMISSION_DENIED", "Solo administración global puede crear grupos", instance, requestId);
       const body = await parseBody(request);
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: "createGroup", key: idempotencyKey ?? null, body });
-      if (existing) return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      const group = createGroup(body as components["schemas"]["CreateGroupRequest"]);
-      writeMockIdempotency({ actorId: actor.user.id, operation: "createGroup", key: idempotencyKey ?? "", requestBody: body, body: group, status: 201 });
-      return jsonNoStore(group, 201, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: "createGroup",
+        key: idempotencyKey,
+        requestBody: body,
+        status: 201,
+        produce: () => createGroup(body as components["schemas"]["CreateGroupRequest"]),
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/groups/{groupId}" && route.method === "GET") {
@@ -193,11 +201,15 @@ export async function handleGroupMock(params: {
         return problem(403, "PERMISSION_DENIED", "No eres administrador del grupo ni global", instance, requestId);
       }
       const body = await parseBody(request);
-      const existing = readMockIdempotency({ actorId: actor.user.id, operation: `createMembership:${groupId}`, key: idempotencyKey ?? null, body });
-      if (existing) return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      const membership = createMembership(groupId, body as components["schemas"]["CreateMembershipRequest"]);
-      writeMockIdempotency({ actorId: actor.user.id, operation: `createMembership:${groupId}`, key: idempotencyKey ?? "", requestBody: body, body: membership, status: 201 });
-      return jsonNoStore(membership, 201, requestId);
+      const result = await runMockIdempotent({
+        actorId: actor.user.id,
+        operation: `createMembership:${groupId}`,
+        key: idempotencyKey,
+        requestBody: body,
+        status: 201,
+        produce: () => createMembership(groupId, body as components["schemas"]["CreateMembershipRequest"]),
+      });
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/groups/{groupId}/memberships/{userId}" && route.method === "GET") {

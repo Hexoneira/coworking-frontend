@@ -41,6 +41,33 @@ export function writeMockIdempotency(params: {
   });
 }
 
+export async function runMockIdempotent<T>(params: {
+  actorId: string;
+  operation: string;
+  key: string | null;
+  requestBody: unknown;
+  status: number;
+  produce: () => T | Promise<T>;
+}): Promise<{ body: T; status: number; replay: boolean }> {
+  const existing = readMockIdempotency({
+    actorId: params.actorId,
+    operation: params.operation,
+    key: params.key,
+    body: params.requestBody,
+  });
+  if (existing) return { body: existing.body as T, status: existing.status, replay: true };
+  const body = await params.produce();
+  writeMockIdempotency({
+    actorId: params.actorId,
+    operation: params.operation,
+    key: params.key!,
+    requestBody: params.requestBody,
+    body,
+    status: params.status,
+  });
+  return { body, status: params.status, replay: false };
+}
+
 export function resetMockIdempotency(): void {
   entries.clear();
 }

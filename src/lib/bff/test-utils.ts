@@ -53,6 +53,7 @@ export async function loginMockUser(documentNumber: string, password: string): P
   const payload = await response.json() as { csrfToken: string; requiresPasswordChange: boolean };
   const cookie = cookieHeaderFrom(response);
   if (payload.requiresPasswordChange) {
+    const newPassword = crypto.randomUUID();
     const changeResponse = await handleAuthBffRequest(
       new Request("http://localhost:3000/api/v1/auth/change-password", {
         method: "POST",
@@ -63,14 +64,14 @@ export async function loginMockUser(documentNumber: string, password: string): P
         },
         body: JSON.stringify({
           currentPassword: effectivePassword,
-          newPassword: "nueva-clave-segura-2026",
+          newPassword,
         }),
       }),
       ["auth", "change-password"],
       { env: MOCK_ENV },
     );
     if (changeResponse.status !== 204) throw new Error(`Password change failed: ${await changeResponse.text()}`);
-    loginPasswords.set(documentNumber, "nueva-clave-segura-2026");
+    loginPasswords.set(documentNumber, newPassword);
   }
   return { cookie, csrf: payload.csrfToken };
 }

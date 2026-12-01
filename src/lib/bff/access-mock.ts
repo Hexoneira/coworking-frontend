@@ -1,4 +1,4 @@
-import { readMockIdempotency, writeMockIdempotency } from "./mock-idempotency";
+import { runMockIdempotent } from "./mock-idempotency";
 import {
   cancelInvitation,
   createInvitation,
@@ -140,16 +140,6 @@ export async function handleAccessMock(params: {
 
       const body = await parseBody(request);
       const idempotencyKey = request.headers.get("idempotency-key");
-      const existing = readMockIdempotency({
-        actorId: actor.user.id,
-        operation: "createInvitation",
-        key: idempotencyKey,
-        body,
-      });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
       const guest = body.guest as components["schemas"]["Guest"];
       const spaceId = body.spaceId as string;
       const purpose = body.purpose as string;
@@ -169,33 +159,33 @@ export async function handleAccessMock(params: {
         return problem(409, "ACTIVE_GUEST_LIMIT", "El anfitrión ya tiene una invitación abierta", instance, requestId);
       }
 
-      const result = createInvitation({
-        hostId: actor.user.id,
-        guest,
-        spaceId,
-        purpose,
-        validForMinutes,
-      });
-
-      const responseBody: components["schemas"]["GuestPass"] = {
-        invitation: {
-          id: result.invitation.id,
-          status: result.invitation.status,
-          validUntil: result.invitation.validUntil,
-        },
-        guestPassToken: result.guestPassToken,
-        guestPassPath: result.guestPassPath,
-      };
-      writeMockIdempotency({
+      const result = await runMockIdempotent({
         actorId: actor.user.id,
         operation: "createInvitation",
-        key: idempotencyKey!,
+        key: idempotencyKey,
         requestBody: body,
-        body: responseBody,
         status: 201,
+        produce: () => {
+          const created = createInvitation({
+            hostId: actor.user.id,
+            guest,
+            spaceId,
+            purpose,
+            validForMinutes,
+          });
+          const responseBody: components["schemas"]["GuestPass"] = {
+            invitation: {
+              id: created.invitation.id,
+              status: created.invitation.status,
+              validUntil: created.invitation.validUntil,
+            },
+            guestPassToken: created.guestPassToken,
+            guestPassPath: created.guestPassPath,
+          };
+          return responseBody;
+        },
       });
-
-      return jsonNoStore(responseBody, 201, requestId);
+      return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
     }
 
     if (route.path === "/invitations/{invitationId}" && route.method === "GET") {
@@ -390,16 +380,6 @@ export async function handleAccessMock(params: {
 
       const body = await parseBody(request);
       const idempotencyKey = request.headers.get("idempotency-key");
-      const existing = readMockIdempotency({
-        actorId: actor.user.id,
-        operation: "scanAccess",
-        key: idempotencyKey,
-        body,
-      });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
       const qrToken = body.qrToken as string;
       const direction = body.direction as components["schemas"]["AccessDirection"];
       const checkpointId = body.checkpointId as string;
@@ -412,16 +392,15 @@ export async function handleAccessMock(params: {
       }
 
       try {
-        const event = scanAccess({ qrToken, direction, checkpointId });
-        writeMockIdempotency({
+        const result = await runMockIdempotent({
           actorId: actor.user.id,
           operation: "scanAccess",
-          key: idempotencyKey!,
+          key: idempotencyKey,
           requestBody: body,
-          body: event,
           status: 201,
+          produce: () => scanAccess({ qrToken, direction, checkpointId }),
         });
-        return jsonNoStore(event, 201, requestId);
+        return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
       } catch (error) {
         return handleAccessError(error, instance, requestId);
       }
@@ -437,16 +416,6 @@ export async function handleAccessMock(params: {
 
       const body = await parseBody(request);
       const idempotencyKey = request.headers.get("idempotency-key");
-      const existing = readMockIdempotency({
-        actorId: actor.user.id,
-        operation: "manualAccess",
-        key: idempotencyKey,
-        body,
-      });
-      if (existing) {
-        return jsonNoStore(existing.body, existing.status, requestId, { "Idempotent-Replay": "true" });
-      }
-
       const subjectType = body.subjectType as components["schemas"]["SubjectType"];
       const memberId = body.memberId as string | undefined;
       const invitationId = body.invitationId as string | undefined;
@@ -468,23 +437,22 @@ export async function handleAccessMock(params: {
       }
 
       try {
-        const event = manualAccess({
-          subjectType,
-          memberId,
-          invitationId,
-          direction,
-          checkpointId,
-          reason,
-        });
-        writeMockIdempotency({
+        const result = await runMockIdempotent({
           actorId: actor.user.id,
           operation: "manualAccess",
-          key: idempotencyKey!,
+          key: idempotencyKey,
           requestBody: body,
-          body: event,
           status: 201,
+          produce: () => manualAccess({
+            subjectType,
+            memberId,
+            invitationId,
+            direction,
+            checkpointId,
+            reason,
+          }),
         });
-        return jsonNoStore(event, 201, requestId);
+        return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
       } catch (error) {
         return handleAccessError(error, instance, requestId);
       }
