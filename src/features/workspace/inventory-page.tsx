@@ -13,6 +13,7 @@ import { WorkspaceMetricCard } from "./metric-card";
 import { MorphingDialog } from "./morphing-dialog";
 import { useWorkspaceSession } from "./workspace-session-provider";
 import { getWorkspaceEnumLabel } from "./enum-label";
+import { normalizeObjectHistory } from "./object-history";
 
 type ObjectItem = components["schemas"]["Object"];
 type Category = components["schemas"]["Category"];
@@ -80,6 +81,7 @@ export function InventoryPage() {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [form, setForm] = useState<InventoryForm>(EMPTY_FORM);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [historyError, setHistoryError] = useState<AuthErrorView | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
@@ -150,9 +152,21 @@ export function InventoryPage() {
     if (kind === "history" && item) {
       const object = item as ObjectItem;
       setHistory([]);
+      setHistoryError(null);
       void apiClient.get("/objects/{objectId}/history", { params: { objectId: object.id } })
-        .then(setHistory)
-        .catch((caught) => toast.error(toAuthErrorView(caught).description));
+        .then((response) => {
+          const entries = normalizeObjectHistory(response);
+          if (!entries) {
+            setHistoryError({
+              title: "Historial no disponible",
+              description: "La respuesta del servicio no tiene el formato esperado.",
+              code: "INVALID_RESPONSE",
+            });
+            return;
+          }
+          setHistory(entries);
+        })
+        .catch((caught) => setHistoryError(toAuthErrorView(caught)));
     }
   }
 
@@ -334,7 +348,9 @@ export function InventoryPage() {
         description={dialog?.kind === "status" ? "Cambia el estado operativo y conserva las observaciones en el historial." : undefined}
       >
         {dialog?.kind === "history" ? (
-          history.length === 0 ? <EmptyState title="Sin historial" description="Todavía no hay cambios registrados para este objeto." /> : (
+          historyError ? (
+            <ErrorState title={historyError.title} description={historyError.description} code={historyError.code} />
+          ) : history.length === 0 ? <EmptyState title="Sin historial" description="Todavía no hay cambios registrados para este objeto." /> : (
             <ul className="space-y-3">{history.map((entry, index) => <li key={`${entry.changedAt}-${index}`} className="border-l-2 border-cud-accent pl-3"><p className="font-mono text-xs text-cud-text-muted">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(new Date(entry.changedAt))}</p><p className="mt-1 text-sm font-medium">{entry.status}</p><p className="text-sm text-cud-text-muted">{entry.observations}</p></li>)}</ul>
           )
         ) : dialog ? (
