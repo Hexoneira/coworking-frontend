@@ -231,6 +231,12 @@ export const WORKSPACE_ADMIN_NAV: WorkspaceNavItem[] = [
   ...WORKSPACE_NAV,
   { href: "/grupos", label: "Grupos", group: "ADMINISTRACIÓN GLOBAL" },
   { href: "/usuarios", label: "Usuarios" },
+  { href: "/buscar", label: "Búsqueda SQL", group: "PROYECTO BD" },
+  { href: "/alertas", label: "Alertas" },
+  { href: "/vistas", label: "Vistas" },
+  { href: "/roles-bd", label: "Roles BD" },
+  { href: "/transacciones", label: "Transacciones" },
+  { href: "/seguridad", label: "Inyección SQL" },
 ];
 
 export const DEMO_QR_VALUE = "COWORKING-UD-DEMO-NO-VALIDO";

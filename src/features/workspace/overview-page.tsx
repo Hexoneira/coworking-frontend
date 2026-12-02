@@ -6,10 +6,16 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/shared/state-
 import { StatusBadge } from "@/components/shared/status-badge";
 import { toAuthErrorView, type AuthErrorView } from "@/features/auth/errors";
 import { apiClient } from "@/lib/api/client";
+import { getHealthReady } from "@/lib/api/bd-requirements";
 import type { components } from "@/lib/api/schema";
 import { WorkspaceMetricCard } from "./metric-card";
 import { useWorkspaceSession } from "./workspace-session-provider";
 import { getWorkspaceEnumLabel } from "./enum-label";
+
+interface HealthState {
+  database: "up" | "down";
+  sessionStore: "up" | "down";
+}
 
 interface OverviewData {
   objects: components["schemas"]["Object"][];
@@ -26,7 +32,27 @@ export function OverviewPage() {
   const [data, setData] = useState<OverviewData | null>(null);
   const [error, setError] = useState<AuthErrorView | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [health, setHealth] = useState<HealthState | null>(null);
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
+
+  useEffect(() => {
+    let active = true;
+    getHealthReady()
+      .then((result) => {
+        if (active) {
+          setHealth({
+            database: result.checks.database?.status === "up" ? "up" : "down",
+            sessionStore: result.checks.sessionStore?.status === "up" ? "up" : "down",
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setHealth({ database: "down", sessionStore: "down" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -124,6 +150,14 @@ export function OverviewPage() {
           <WorkspaceMetricCard label="Amonestaciones activas" value={data.incidents.length} />
         </section>
       ) : null}
+
+      <section className="cud-card flex flex-wrap items-center gap-3 p-4 sm:p-5" aria-label="Estado de la base de datos">
+        <StatusBadge tone={health?.database === "up" ? "success" : "danger"} label={health?.database === "up" ? "Base de datos: conectada" : "Base de datos: no disponible"} />
+        <StatusBadge tone={health?.sessionStore === "up" ? "success" : "danger"} label={health?.sessionStore === "up" ? "Sesiones: operativas" : "Sesiones: no disponibles"} />
+        {health?.database === "down" ? (
+          <p className="text-xs text-cud-text-muted">La base de datos no responde: la app sigue arriba pero las consultas fallarán hasta que se recupere.</p>
+        ) : null}
+      </section>
 
       <section className="cud-card min-w-0 p-4 sm:p-6" aria-labelledby="recent-activity">
         <div className="mb-5">
