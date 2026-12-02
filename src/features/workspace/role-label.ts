@@ -11,7 +11,13 @@ export function getWorkspaceRoleLabel(
   if (session.user.globalRole === "GLOBAL_ADMIN") {
     return "Administración global";
   }
-  if (membership?.groupRole === "GROUP_ADMIN") {
+  const staffLabels: Record<string, string> = {
+    RECEPTIONIST: "Recepción",
+    SUPERVISOR: "Supervisión",
+    AUDITOR: "Auditoría",
+  };
+  if (staffLabels[session.user.globalRole]) return staffLabels[session.user.globalRole];
+  if (session.user.globalRole === "GROUP_ADMIN" || membership?.groupRole === "GROUP_ADMIN") {
     return "Administración de grupo";
   }
   return memberLabel;

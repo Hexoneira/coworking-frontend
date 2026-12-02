@@ -19,7 +19,7 @@ describe("BrandLogo", () => {
     const html = renderToStaticMarkup(createElement(BrandLogo, { width: 154 }));
     expect(html).toContain('width="520"');
     expect(html).toContain('height="116"');
-    expect(html).toContain("w-[154px]");
+    expect(html).toContain("width:154px");
     expect(html).toContain("dark:hidden");
     expect(html).toContain("dark:block");
   });

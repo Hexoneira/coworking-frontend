@@ -1,7 +1,14 @@
 import type { components } from "@/lib/api/schema";
 import type { AllowedAuthPath, AllowedMethod, RouteParams } from "./allowlist";
 import { DEMO_USERS } from "./demo-fixtures";
-import { getMembershipsForUser, getUser } from "./group-store";
+import {
+  getMembershipsForUser,
+  getUser,
+  getUserByDocumentNumber,
+  getUserTemporaryPassword,
+  setUserPassword,
+  getUserPassword,
+} from "./group-store";
 import { createProblem, problemJsonResponse } from "./problem-response";
 
 type LoginRequest = components["schemas"]["LoginRequest"];
@@ -32,6 +39,9 @@ function getDemoPassword(documentNumber: string): string | undefined {
   if (documentNumber === "1000000002") {
     return process.env.MOCK_GROUP_ADMIN_PASSWORD;
   }
+  if (documentNumber === "1000000003") {
+    return process.env.MOCK_NO_MEMBERSHIP_PASSWORD;
+  }
   return undefined;
 }
 
@@ -40,13 +50,23 @@ const sessions = new Map<string, MockSession>();
 export function getMockSession(cookieHeader: string | null): MockSession | null {
   const sessionId = readCookie(cookieHeader, SESSION_COOKIE);
   const session = sessionId ? sessions.get(sessionId) : undefined;
-  return session
-    ? {
-        ...session,
-        user: getUser(session.user.id) ?? session.user,
-        memberships: getMembershipsForUser(session.user.id),
-      }
-    : null;
+  if (!session) return null;
+  const user = getUser(session.user.id);
+  if (!user?.active) return null;
+  return {
+    ...session,
+    user,
+    memberships: getMembershipsForUser(session.user.id),
+    requiresPasswordChange: session.requiresPasswordChange,
+  };
+}
+
+export function revokeUserSessions(userId: string): void {
+  for (const [key, session] of sessions.entries()) {
+    if (session.user.id === userId) {
+      sessions.delete(key);
+    }
+  }
 }
 
 export function resetAuthMockSessions(): void {
@@ -126,7 +146,25 @@ async function handleMockLogin(
 
   const demo = DEMO_USERS[body.documentNumber];
   const expectedPassword = getDemoPassword(body.documentNumber);
-  if (!demo || !expectedPassword || expectedPassword !== body.password) {
+  const user = demo ? getUser(demo.user.id) ?? demo.user : getUserByDocumentNumber(body.documentNumber);
+  let requiresPasswordChange = false;
+  let validPassword = false;
+
+  if (user) {
+    const temporaryPassword = getUserTemporaryPassword(user.id);
+    const permanentPassword = getUserPassword(user.id);
+    if (temporaryPassword && temporaryPassword === body.password) {
+      validPassword = true;
+      requiresPasswordChange = true;
+    } else if (permanentPassword && permanentPassword === body.password) {
+      validPassword = true;
+    } else if (!temporaryPassword && !permanentPassword && demo && expectedPassword && expectedPassword === body.password) {
+      validPassword = true;
+      requiresPasswordChange = demo.requiresPasswordChange;
+    }
+  }
+
+  if (!user || !validPassword) {
     return problemJsonResponse(
       createProblem({
         status: 401,
@@ -139,21 +177,33 @@ async function handleMockLogin(
     );
   }
 
+  if (!user.active) {
+    return problemJsonResponse(
+      createProblem({
+        status: 403,
+        code: "ACCOUNT_INACTIVE",
+        title: "Cuenta inactiva",
+        detail: "La cuenta está inactiva. Contacta a administración.",
+        instance,
+        requestId,
+      }),
+    );
+  }
+
   const sessionId = `sess_${crypto.randomUUID()}`;
   const csrfToken = `csrf_${crypto.randomUUID()}`;
-  const user = getUser(demo.user.id) ?? demo.user;
   sessions.set(sessionId, {
     user,
     memberships: getMembershipsForUser(user.id),
-    requiresPasswordChange: demo.requiresPasswordChange,
+    requiresPasswordChange,
     csrfToken,
-    password: expectedPassword,
+    password: body.password,
   });
 
   const payload: LoginResponse = {
     user,
     memberships: getMembershipsForUser(user.id),
-    requiresPasswordChange: demo.requiresPasswordChange,
+    requiresPasswordChange,
     csrfToken,
   };
 
@@ -288,6 +338,7 @@ async function handleMockChangePassword(
 
   session.password = body.newPassword;
   session.requiresPasswordChange = false;
+  setUserPassword(session.user.id, body.newPassword);
   for (const [key, item] of sessions.entries()) {
     if (key !== sessionId && item.user.id === session.user.id) {
       sessions.delete(key);

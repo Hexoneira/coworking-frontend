@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/features/workspace/workspace-page";
+import { ConvivenciaPage } from "@/features/incidents/ConvivenciaPage";
 
 export default function CommunityRecordsRoute() {
-  return <WorkspacePage section="convivencia" />;
+  return <ConvivenciaPage />;
 }

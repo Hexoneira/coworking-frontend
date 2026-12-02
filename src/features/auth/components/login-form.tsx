@@ -13,13 +13,14 @@ export function LoginForm({ returnUrl }: Readonly<{ returnUrl?: string }>) {
   return (
     <form
       onSubmit={submit}
+      method="post"
       noValidate
       aria-busy={isSubmitting}
       className="mt-6 flex flex-col gap-5"
     >
       {serverError ? <ServerErrorAlert error={serverError} /> : null}
       <Input
-        label="Documento o código universitario"
+        label="Documento universitario"
         helperText="Usa el dato asignado por administración."
         error={errors.documentNumber?.message}
         inputMode="text"

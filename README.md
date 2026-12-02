@@ -26,7 +26,7 @@
 
 > Frontend del sistema integral de espacios y recursos compartidos de la Universidad Distrital
 
-Aplicación creada con Next.js App Router, React, TypeScript y Tailwind CSS. Incluye la autenticación y una primera navegación responsive para el carnet y las vistas operativas; estas últimas son demostrativas hasta que exista una API de dominio.
+Aplicación de gestión de espacios y recursos compartidos construida con Next.js App Router, React, TypeScript y Tailwind CSS. Incluye un BFF same-origin que puede operar contra mocks locales en desarrollo o contra `coworking-api` en producción.
 
 ## Stack
 
@@ -75,15 +75,53 @@ corepack pnpm gen:api
 
 CI no necesita la carpeta hermana de documentación. El cliente HTTP usa cookies same-origin, `cache: "no-store"`, CSRF, idempotencia en memoria y errores `application/problem+json`.
 
-## Variables de entorno (BFF)
+## Ejecutar en modo mock
 
-Configura `.env.local` tomando como base [`.env.example`](.env.example):
+Configura `.env.local` tomando como base [`.env.example`](.env.example) y conserva:
 
-- `API_MODE`: `mock` (solo desarrollo o pruebas) o `proxy` (obligatorio en producción). No existe fallback automático a mocks.
-- `COWORKING_API_URL`: URL base de `coworking-api` (por ejemplo `http://localhost:8000`). Es obligatoria en runtime cuando `API_MODE=proxy`, pero **no** se requiere durante `next build`.
-- `MOCK_MEMBER_PASSWORD` y `MOCK_ADMIN_PASSWORD`: credenciales ficticias exclusivas del mock local. No se usan en producción ni sustituyen cuentas reales.
+```env
+API_MODE=mock
+```
 
-> **Integración real pendiente:** `coworking-api` aún no está disponible, por lo que el BFF de autenticación está validado con pruebas unitarias sobre `fetch` simulado y modo `mock` acotado; la verificación contra FastAPI + PostgreSQL se ejecutará en cuanto el servicio esté operativo.
+Credenciales de prueba:
+
+| Rol | Documento | Contraseña |
+| --- | --- | --- |
+| Miembro | `20232020172` | `clave-temporal-segura` |
+| Administración global | `1000000001` | `temporal-admin-2026` |
+| Administración de grupo | `1000000002` | `grupo-admin-2026` |
+
+Los valores `MOCK_*_PASSWORD` solo pertenecen al modo mock y nunca se usan en producción.
+
+## Ejecutar contra FastAPI
+
+1. Inicia los servicios de backend desde `../coworking-api`:
+
+   ```bash
+   docker compose up --build
+   ```
+
+2. Configura el frontend:
+
+   ```env
+   API_MODE=proxy
+   COWORKING_API_URL=http://localhost:8000
+   ```
+
+3. Inicia la aplicación con `corepack pnpm dev`. El BFF reenvía cookies, CSRF, idempotencia, trazabilidad y, exclusivamente para los enlaces de pase de invitado, el bearer token que vive en el fragmento de la URL.
+
+`API_MODE` debe ser exactamente `mock` o `proxy`; no existe fallback automático. En producción, solo se permite `proxy`.
+
+## Contenedor de producción
+
+Construye y ejecuta el frontend con el BFF configurado para FastAPI:
+
+```bash
+docker build -t coworking-frontend .
+docker run --rm -p 3000:3000 -e API_MODE=proxy -e COWORKING_API_URL=http://host.docker.internal:8000 coworking-frontend
+```
+
+En Linux, sustituye `host.docker.internal` por una URL que el contenedor pueda resolver hacia la API.
 
 ## Autenticación: base técnica
 
@@ -102,7 +140,7 @@ La interfaz de login y cambio de contraseña usa estos hooks y servicios. Incluy
 - `src/lib/bff/`: configuración en runtime, allowlist, proxy y mocks de autenticación, usuarios y grupos.
 - `src/features/auth/`: esquemas, servicios, hooks y navegación de autenticación.
 - `src/features/auth/components/`: presentación responsive de login y cambio de contraseña.
-- `src/features/workspace/`: carnet digital de muestra, navegación de sesión, directorio real de usuarios/grupos y vistas operativas ilustrativas.
+- `src/features/workspace/`: carnet digital, navegación por permisos, grupos, usuarios, membresías e interfaces operativas.
 - `src/proxy.ts`: primera barrera de navegación por presencia de cookie.
 - `public/brand/`: logotipos y favicon oficiales del manual de marca.
 - `docs/adr/`: decisiones de arquitectura.
@@ -125,17 +163,15 @@ El contrato funcional de backend se mantiene fuera de este repositorio, en `../c
 
 ## Estado actual
 
-- Base visual con tokens La Planta Común, fuentes autoalojadas y modo claro/oscuro.
+- Base visual con tokens La Planta Común, fuentes autoalojadas, contraste revisado y modo claro/oscuro.
 - Primitivas accesibles y estados compartidos de carga, vacío, error y éxito.
 - Cliente OpenAPI tipado con pruebas unitarias de transporte y errores.
-- BFF de autenticación bajo `/api/v1/auth/*` con allowlist, validación de configuración en runtime y mocks dinámicos solo para desarrollo/test.
-- Base headless e interfaz responsive de autenticación con pruebas unitarias y barrera inicial `proxy.ts`.
-- Directorio real de usuarios y grupos con superadmin, creación de grupo, administradores y membresías.
-- Carnet digital con QR de demostración no válido, resumen, inventario, miembros, invitados, convivencia y solicitudes con datos no persistentes.
-- CI para instalación, peers, lint, typegen, typecheck, pruebas unitarias y build.
+- BFF bajo `/api/v1/*` con allowlist, validación de configuración en runtime, CSRF, idempotencia, cookies, errores `application/problem+json` y mocks solo para desarrollo/test.
+- Flujos de autenticación, carnet QR temporal, reservas, préstamos, inventario, membresías, invitaciones, convivencia, reportes, acceso, grupos y usuarios.
+- Restricciones de navegación alineadas con los roles del contrato; el backend conserva la autorización definitiva.
+- CI para instalación, lint, typegen, typecheck, pruebas unitarias y build; imagen de producción reproducible mediante Docker.
 - La raíz dirige a la vista inicial de la sesión; las rutas operativas requieren una sesión válida y rol administrativo. La protección real de datos corresponde al backend.
-- Las vistas de grupos, usuarios y miembros consultan el directorio mock. Las demás vistas operativas siguen siendo demostraciones no persistentes.
-- Sin pruebas E2E visuales, Docker ni despliegue configurado.
+- La verificación final contra FastAPI requiere PostgreSQL y Redis del backend en ejecución. En modo mock, los flujos pueden verificarse sin esas dependencias.
 
 ## Autor
 

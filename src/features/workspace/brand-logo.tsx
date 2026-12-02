@@ -12,7 +12,8 @@ export function BrandLogo({
   const shared = {
     width: 520,
     height: 116,
-    className: `h-auto w-[${width}px] ${className}`.trim(),
+    className: `h-auto ${className}`.trim(),
+    style: { width: `${width}px` },
     priority,
   } as const;
 

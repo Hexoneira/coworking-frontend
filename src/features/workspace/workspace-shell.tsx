@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/button";
 import { BrandLogo } from "./brand-logo";
 import { getWorkspaceRoleLabel } from "./role-label";
 import { useLogout } from "@/features/auth/use-logout";
-import { WORKSPACE_ADMIN_NAV, WORKSPACE_NAV } from "./demo-data";
+import {
+  WORKSPACE_ADMIN_NAV,
+  WORKSPACE_MEMBER_NAV,
+  WORKSPACE_NAV,
+  WORKSPACE_STAFF_NAV,
+} from "./demo-data";
 import { MorphingDialog } from "./morphing-dialog";
 import { isWorkspaceAdministrator } from "./routing";
 import { useWorkspaceSession } from "./workspace-session-provider";
@@ -29,33 +34,28 @@ function WorkspaceNavigation({
 }: Readonly<{ onNavigate?: () => void }>) {
   const pathname = usePathname();
   const { session } = useWorkspaceSession();
-  const navigation = isWorkspaceAdministrator(session)
-    ? session.user.globalRole === "GLOBAL_ADMIN"
-      ? WORKSPACE_ADMIN_NAV
-      : WORKSPACE_NAV
-    : [];
+  const isStaff = ["RECEPTIONIST", "SUPERVISOR", "AUDITOR"].includes(session.user.globalRole);
+  const navigation = session.user.globalRole === "GLOBAL_ADMIN"
+    ? WORKSPACE_ADMIN_NAV
+    : isWorkspaceAdministrator(session)
+      ? WORKSPACE_NAV
+      : isStaff
+        ? WORKSPACE_STAFF_NAV
+        : WORKSPACE_MEMBER_NAV;
+  const visibleNavigation = isStaff || session.user.globalRole === "GLOBAL_ADMIN"
+    ? navigation
+    : navigation.filter((item) => item.href !== "/acceso");
 
   return (
     <nav aria-label="Espacio de trabajo" className="space-y-1">
-      {navigation.map((item, index) => {
+      {visibleNavigation.map((item, index) => {
         const active = pathname === item.href;
-        const groupLabel = index === 0 ? "ESPACIO DE TRABAJO" : null;
 
         return (
           <div key={item.href}>
-            {groupLabel ? (
-              <p className="mb-3 mt-2 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted">
-                {groupLabel}
-              </p>
-            ) : null}
-            {index === 4 ? (
-              <p className="mb-2 mt-7 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted">
-                GESTIÓN
-              </p>
-            ) : null}
-            {index === 6 ? (
-              <p className="mb-2 mt-7 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted">
-                ADMINISTRACIÓN GLOBAL
+            {item.group ? (
+              <p className="mb-2 mt-6 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-cud-hero-muted first:mt-2">
+                {item.group}
               </p>
             ) : null}
             <Link
@@ -64,7 +64,7 @@ function WorkspaceNavigation({
               onClick={onNavigate}
               className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cud-focus ${
                 active
-                  ? "bg-cud-paper font-semibold text-cud-brand"
+                  ? "bg-cud-sidebar-active font-semibold text-cud-sidebar-active-text"
                   : "text-cud-hero-text hover:bg-white/10"
               }`}
             >
@@ -82,7 +82,7 @@ function WorkspaceNavigation({
         onClick={onNavigate}
         className={`mt-7 flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cud-focus ${
           pathname === "/carnet"
-            ? "bg-cud-paper font-semibold text-cud-brand"
+            ? "bg-cud-sidebar-active font-semibold text-cud-sidebar-active-text"
             : "text-cud-hero-text hover:bg-white/10"
         }`}
       >
@@ -115,7 +115,7 @@ export function WorkspaceShell({
       >
         Saltar al contenido
       </a>
-      <aside className="hidden w-[248px] shrink-0 flex-col bg-cud-hero-bg px-4 py-6 text-cud-hero-text lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-y-auto bg-cud-hero-bg px-4 py-6 text-cud-hero-text lg:flex">
         <div className="mb-10 px-3">
           <Image
             src="/brand/logo-inverso.svg"
@@ -185,9 +185,6 @@ export function WorkspaceShell({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <span className="hidden rounded-sm border border-cud-border px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-cud-text-muted md:inline-flex">
-              Datos de muestra
-            </span>
             <ThemeToggle />
             <div className="hidden items-center gap-2 sm:flex">
               <span className="flex size-9 items-center justify-center rounded-full bg-cud-surface-muted font-mono text-[11px] font-semibold text-cud-text">
@@ -218,7 +215,7 @@ export function WorkspaceShell({
         onOpenChange={setMenuOpen}
         title="Navegación"
         description="Elige una sección del espacio de trabajo."
-        panelClassName="border-0 bg-cud-hero-bg text-cud-hero-text"
+        panelClassName="cud-dialog__panel--navigation border-0 bg-cud-hero-bg text-cud-hero-text"
       >
         <WorkspaceNavigation onNavigate={() => setMenuOpen(false)} />
         <Button

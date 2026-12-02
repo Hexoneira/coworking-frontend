@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/features/workspace/workspace-page";
+import { OverviewPage } from "@/features/workspace/overview-page";
 
 export default function SummaryRoute() {
-  return <WorkspacePage section="resumen" />;
+  return <OverviewPage />;
 }

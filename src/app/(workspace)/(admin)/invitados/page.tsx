@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/features/workspace/workspace-page";
+import { InvitationsPage } from "@/features/access/invitations-page";
 
-export default function GuestsRoute() {
-  return <WorkspacePage section="invitados" />;
+export default function InvitadosRoute() {
+  return <InvitationsPage />;
 }

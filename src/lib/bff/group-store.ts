@@ -12,12 +12,18 @@ type MembershipRecord = Membership & {
   history: MembershipHistorySegment[];
 };
 
+interface StoredUser extends User {
+  temporaryPassword?: string;
+  requiresPasswordChange?: boolean;
+  password?: string;
+}
+
 interface GroupRecord {
   group: Group;
   memberships: MembershipRecord[];
 }
 
-const users = new Map<string, User>();
+const users = new Map<string, StoredUser>();
 const groups = new Map<string, GroupRecord>();
 
 function nowIso(): string {
@@ -31,7 +37,11 @@ function clone<T>(value: T): T {
 function createInitialUsers(): void {
   users.clear();
   for (const fixture of Object.values(DEMO_USERS)) {
-    users.set(fixture.user.id, clone(fixture.user));
+    const storedUser: StoredUser = {
+      ...clone(fixture.user),
+      requiresPasswordChange: fixture.requiresPasswordChange,
+    };
+    users.set(fixture.user.id, storedUser);
   }
 }
 
@@ -178,19 +188,39 @@ export function listUsers(params: {
   active?: boolean;
 }): User[] {
   const query = params.query?.trim().toLocaleLowerCase("es");
-  return [...users.values()].filter((user) => {
-    if (params.role && user.globalRole !== params.role) return false;
-    if (params.groupId && user.primaryGroupId !== params.groupId) return false;
-    if (params.active !== undefined && user.active !== params.active) return false;
-    if (!query) return true;
-    return `${user.firstName} ${user.lastName} ${user.documentNumber} ${user.email}`
-      .toLocaleLowerCase("es")
-      .includes(query);
-  });
+  return [...users.values()]
+    .filter((user) => {
+      if (params.role && user.globalRole !== params.role) return false;
+      if (params.groupId && user.primaryGroupId !== params.groupId) return false;
+      if (params.active !== undefined && user.active !== params.active) return false;
+      if (!query) return true;
+      return `${user.firstName} ${user.lastName} ${user.documentNumber} ${user.email}`
+        .toLocaleLowerCase("es")
+        .includes(query);
+    })
+    .map(toPublicUser);
+}
+
+function toPublicUser(user: StoredUser): User {
+  const { temporaryPassword, requiresPasswordChange, password, ...publicUser } = user;
+  void temporaryPassword;
+  void requiresPasswordChange;
+  void password;
+  return publicUser;
 }
 
 export function getUser(userId: string): User | null {
-  return users.get(userId) ?? null;
+  const user = users.get(userId);
+  return user ? toPublicUser(user) : null;
+}
+
+export function getUserByDocumentNumber(documentNumber: string): User | null {
+  for (const user of users.values()) {
+    if (user.documentNumber === documentNumber) {
+      return toPublicUser(user);
+    }
+  }
+  return null;
 }
 
 export function updateUser(
@@ -199,9 +229,9 @@ export function updateUser(
 ): User | null {
   const user = users.get(userId);
   if (!user) return null;
-  const updated = { ...user, ...payload };
+  const updated: StoredUser = { ...user, ...payload };
   users.set(userId, updated);
-  return updated;
+  return toPublicUser(updated);
 }
 
 export function listGroups(includeInactive = false): Group[] {
@@ -444,4 +474,119 @@ export function getMembershipHistory(
 ): MembershipHistorySegment[] | null {
   const membership = findMembershipRecord(groupId, userId);
   return membership ? membership.history : null;
+}
+
+export function createUser(
+  payload: components["schemas"]["CreateUserRequest"],
+): User {
+  const existingByDocument = [...users.values()].find(
+    (user) => user.documentNumber === payload.documentNumber,
+  );
+  if (existingByDocument) {
+    throw new Error("USER_DOCUMENT_EXISTS");
+  }
+  const existingByEmail = [...users.values()].find(
+    (user) => user.email === payload.email,
+  );
+  if (existingByEmail) {
+    throw new Error("USER_EMAIL_EXISTS");
+  }
+
+  const baseId = `U${String(users.size + 1).padStart(4, "0")}`;
+  let id = baseId;
+  let suffix = 2;
+  while (users.has(id)) {
+    id = `${baseId}-${suffix}`;
+    suffix += 1;
+  }
+
+  const createdAt = nowIso();
+  const storedUser: StoredUser = {
+    id,
+    documentNumber: payload.documentNumber,
+    firstName: payload.firstName.trim(),
+    lastName: payload.lastName.trim(),
+    email: payload.email.trim(),
+    globalRole: payload.globalRole,
+    primaryGroupId: payload.primaryGroupId,
+    active: true,
+    createdAt,
+    temporaryPassword: payload.temporaryPassword,
+    requiresPasswordChange: true,
+  };
+  users.set(id, storedUser);
+  return toPublicUser(storedUser);
+}
+
+export function deactivateUser(userId: string): User | null {
+  const user = users.get(userId);
+  if (!user) return null;
+  if (!user.active) return toPublicUser(user);
+  const updated: StoredUser = { ...user, active: false };
+  users.set(userId, updated);
+  return toPublicUser(updated);
+}
+
+export function reactivateUser(userId: string): User | null {
+  const user = users.get(userId);
+  if (!user) return null;
+  if (user.active) return toPublicUser(user);
+  const updated: StoredUser = { ...user, active: true };
+  users.set(userId, updated);
+  return toPublicUser(updated);
+}
+
+export function resetUserPassword(userId: string): void {
+  const user = users.get(userId);
+  if (!user) return;
+  const temporaryPassword = generateTemporaryPassword();
+  user.temporaryPassword = temporaryPassword;
+  user.password = undefined;
+  user.requiresPasswordChange = true;
+  users.set(userId, user);
+}
+
+export function getUserTemporaryPassword(userId: string): string | undefined {
+  return users.get(userId)?.temporaryPassword;
+}
+
+export function clearUserTemporaryPassword(userId: string): void {
+  const user = users.get(userId);
+  if (user) {
+    user.temporaryPassword = undefined;
+    user.requiresPasswordChange = false;
+    users.set(userId, user);
+  }
+}
+
+export function setUserRequiresPasswordChange(userId: string, value: boolean): void {
+  const user = users.get(userId);
+  if (user) {
+    user.requiresPasswordChange = value;
+    users.set(userId, user);
+  }
+}
+
+function generateTemporaryPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  let result = "";
+  const values = crypto.getRandomValues(new Uint32Array(16));
+  for (const value of values) {
+    result += chars.charAt(value % chars.length);
+  }
+  return result;
+}
+
+export function setUserPassword(userId: string, password: string): void {
+  const user = users.get(userId);
+  if (user) {
+    user.password = password;
+    user.temporaryPassword = undefined;
+    user.requiresPasswordChange = false;
+    users.set(userId, user);
+  }
+}
+
+export function getUserPassword(userId: string): string | undefined {
+  return users.get(userId)?.password;
 }
