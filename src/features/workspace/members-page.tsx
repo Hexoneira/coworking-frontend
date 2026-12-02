@@ -200,7 +200,32 @@ export function MembersPage() {
         {filtered.length === 0 ? (
           <EmptyState title="Sin miembros coincidentes" description="Ajusta la búsqueda o agrega una nueva membresía." />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {filtered.map((membership) => {
+              const memberName = getMemberName(membership.userId);
+              return (
+                <article key={`${membership.groupId}-${membership.userId}`} className="rounded-md border border-cud-border p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-medium text-cud-text">{memberName ?? membership.userId}</h3>
+                      <p className="mt-1 break-all font-mono text-xs text-cud-text-muted">{membership.userId}</p>
+                    </div>
+                    <StatusBadge tone={membership.status === "ACTIVE" ? "success" : membership.status === "SUSPENDED" ? "warning" : "info"} label={STATUS_LABEL[membership.status]} />
+                  </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                    <div><dt className="text-cud-text-muted">Rol</dt><dd className="mt-1 text-cud-text">{getWorkspaceEnumLabel(membership.groupRole)}</dd></div>
+                    <div><dt className="text-cud-text-muted">Periodo</dt><dd className="mt-1 font-mono text-cud-text">{membership.period}</dd></div>
+                  </dl>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => openEdit(membership)}>Editar</Button>
+                    <Button size="sm" variant="ghost" onClick={() => openHistory(membership)}>Historial</Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] border-collapse text-left text-sm">
               <thead><tr className="border-b border-cud-border font-mono text-[10px] uppercase text-cud-text-muted"><th className="px-2 py-3">Persona</th><th className="px-2 py-3">Rol</th><th className="px-2 py-3">Estado</th><th className="px-2 py-3">Periodo</th><th className="px-2 py-3 text-right">Acciones</th></tr></thead>
               <tbody>{filtered.map((membership) => {
@@ -217,6 +242,7 @@ export function MembersPage() {
               })}</tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

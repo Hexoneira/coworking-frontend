@@ -215,7 +215,7 @@ export function WorkspaceShell({
         onOpenChange={setMenuOpen}
         title="Navegación"
         description="Elige una sección del espacio de trabajo."
-        panelClassName="border-0 bg-cud-hero-bg text-cud-hero-text"
+        panelClassName="cud-dialog__panel--navigation border-0 bg-cud-hero-bg text-cud-hero-text"
       >
         <WorkspaceNavigation onNavigate={() => setMenuOpen(false)} />
         <Button

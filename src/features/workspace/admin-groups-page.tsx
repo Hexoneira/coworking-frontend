@@ -98,6 +98,7 @@ export function AdminGroupsPage() {
   }
 
   async function toggleGroup(group: Group): Promise<void> {
+    if (group.active && !confirm(`¿Desactivar el grupo ${group.name}? Se conservará el historial y no se podrán crear nuevas operaciones.`)) return;
     try {
       await apiClient.patch("/groups/{groupId}", {
         params: { groupId: group.id },
@@ -140,7 +141,27 @@ export function AdminGroupsPage() {
         {groups.length === 0 ? (
           <EmptyState title="Todavía no hay grupos" description="Crea el primer grupo de trabajo con su administrador inicial." action={<Button onClick={openCreateDialog}>Crear grupo</Button>} />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {groups.map((group) => (
+              <article key={group.id} className="rounded-md border border-cud-border p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-medium text-cud-text">{group.name}</h3>
+                    <p className="mt-1 break-words font-mono text-xs text-cud-text-muted">{group.id}</p>
+                  </div>
+                  <StatusBadge tone={group.active ? "success" : "info"} label={group.active ? "Activo" : "Inactivo"} />
+                </div>
+                <p className="mt-3 text-sm text-cud-text-muted">{group.description}</p>
+                <p className="mt-2 font-mono text-xs text-cud-text-muted">Administradores: {group.adminCount}</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button variant="secondary" className="min-h-11 px-3 text-sm" onClick={() => openEditDialog(group)}>Editar</Button>
+                  <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => void toggleGroup(group)}>{group.active ? "Desactivar grupo" : "Activar grupo"}</Button>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[680px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-cud-border font-mono text-[10px] uppercase tracking-wide text-cud-text-muted">
@@ -165,7 +186,7 @@ export function AdminGroupsPage() {
                       <div className="flex flex-wrap justify-end gap-2">
                         <Button variant="secondary" className="min-h-11 px-3 text-sm" onClick={() => openEditDialog(group)}>Editar</Button>
                         <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => void toggleGroup(group)}>
-                          {group.active ? "Desactivar" : "Activar"}
+                          {group.active ? "Desactivar grupo" : "Activar grupo"}
                         </Button>
                       </div>
                     </td>
@@ -174,6 +195,7 @@ export function AdminGroupsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

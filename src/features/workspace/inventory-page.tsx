@@ -289,7 +289,27 @@ export function InventoryPage() {
             <div className="w-full sm:max-w-[280px]"><Input label="Buscar recursos" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
           </header>
           {objects.length === 0 ? <EmptyState title="Sin objetos coincidentes" description="Ajusta la búsqueda o registra un nuevo recurso." /> : (
-            <div className="overflow-x-auto">
+            <>
+            <div className="space-y-3 md:hidden">
+              {objects.map((object) => (
+                <article key={object.id} className="rounded-md border border-cud-border p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-medium text-cud-text">{object.name}</h3>
+                      <p className="mt-1 break-all font-mono text-xs text-cud-text-muted">{object.id} · {object.serialNumber}</p>
+                    </div>
+                    <StatusBadge tone={object.status === "AVAILABLE" ? "success" : object.status === "ON_LOAN" ? "warning" : "info"} label={getWorkspaceEnumLabel(object.status)} />
+                  </div>
+                  <p className="mt-3 font-mono text-xs text-cud-text-muted">Grupo propietario: {object.ownerGroupId}</p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => openDialog("history", object)}>Historial</Button>
+                    {canManage && (isGlobalAdmin || object.ownerGroupId === adminGroupId) ? <Button size="sm" variant="secondary" onClick={() => openDialog("object", object)}>Editar</Button> : null}
+                    {canManage && object.status !== "ON_LOAN" && (isGlobalAdmin || object.ownerGroupId === adminGroupId) ? <Button size="sm" variant="ghost" onClick={() => openDialog("status", object)}>Estado</Button> : null}
+                  </div>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[760px] border-collapse text-left text-sm">
                 <thead><tr className="border-b border-cud-border font-mono text-[10px] uppercase text-cud-text-muted"><th className="px-2 py-3">Recurso</th><th className="px-2 py-3">Grupo</th><th className="px-2 py-3">Estado</th><th className="px-2 py-3 text-right">Acciones</th></tr></thead>
                 <tbody>{objects.map((object) => (
@@ -306,6 +326,7 @@ export function InventoryPage() {
                 ))}</tbody>
               </table>
             </div>
+            </>
           )}
         </section>
       ) : null}

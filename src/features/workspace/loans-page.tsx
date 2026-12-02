@@ -179,6 +179,8 @@ export function LoansPage() {
         <WorkspaceMetricCard label="Objetos disponibles" value={availableObjects.length} />
       </section>
 
+      <p className="text-sm text-cud-text-muted">Límite operativo: {activeLoans.length} de 3 préstamos activos.</p>
+
       <section className="cud-card min-w-0 p-4 sm:p-6">
         <header className="mb-5"><h2 className="text-base font-semibold text-cud-text">{borrowerIdFilter ? "Préstamos abiertos del prestatario" : "Historial de préstamos"}</h2><p className="mt-1 text-xs text-cud-text-muted">Solo se muestran acciones permitidas para tu rol y grupo.</p></header>
         {isStaff ? (
@@ -203,7 +205,31 @@ export function LoansPage() {
             description={borrowerIdFilter ? `No hay préstamos abiertos para ${borrowerIdFilter}.` : "Cuando solicites un recurso disponible, aparecerá en este historial."}
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {loans.map((loan) => (
+              <article key={loan.id} className="rounded-md border border-cud-border p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-medium text-cud-text">{loan.objectName}</h3>
+                    <p className="mt-1 break-all font-mono text-xs text-cud-text-muted">{loan.id} · {loan.loanKind}</p>
+                  </div>
+                  <StatusBadge tone={loan.status === "RETURNED" ? "success" : loan.status === "ACTIVE" ? "warning" : "info"} label={getWorkspaceEnumLabel(loan.status)} />
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                  <div><dt className="text-cud-text-muted">Persona</dt><dd className="mt-1 font-mono text-cud-text">{loan.borrowerId}</dd></div>
+                  <div><dt className="text-cud-text-muted">Vence</dt><dd className="mt-1 text-cud-text">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(new Date(loan.dueAt))}</dd></div>
+                </dl>
+                {loan.status === "ACTIVE" && (canManageLoan(loan) || isGlobalAdmin) ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {canManageLoan(loan) ? <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "return", loan })}>Devolver</Button> : null}
+                    {isGlobalAdmin ? <Button size="sm" variant="ghost" onClick={() => void cancelLoan(loan)}>Anular</Button> : null}
+                  </div>
+                ) : null}
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[780px] border-collapse text-left text-sm">
               <thead><tr className="border-b border-cud-border font-mono text-[10px] uppercase text-cud-text-muted"><th className="px-2 py-3">Recurso</th><th className="px-2 py-3">Persona y grupo</th><th className="px-2 py-3">Vencimiento</th><th className="px-2 py-3">Estado</th><th className="px-2 py-3 text-right">Acciones</th></tr></thead>
               <tbody>{loans.map((loan) => (
@@ -220,6 +246,7 @@ export function LoansPage() {
               ))}</tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

@@ -315,6 +315,38 @@ button:focus-visible {
   backdrop-filter: blur(2px);
 }
 
+.cud-dialog__panel--navigation {
+  border-color: transparent;
+  background-color: var(--cud-hero-bg);
+  color: var(--cud-hero-text);
+}
+
+.cud-dialog__panel--navigation > header h2 {
+  color: var(--cud-hero-text);
+}
+
+.cud-dialog__panel--navigation > header p {
+  color: var(--cud-hero-muted);
+}
+
+.cud-dialog__panel--navigation > header button {
+  border-color: var(--cud-hero-muted);
+  color: var(--cud-hero-text);
+}
+
+.cud-dialog__panel--navigation > header button:hover {
+  background-color: color-mix(in srgb, var(--cud-hero-text) 12%, transparent);
+}
+
+.cud-dialog__panel--navigation .cud-button--secondary {
+  border-color: var(--cud-hero-muted);
+  color: var(--cud-hero-text);
+}
+
+.cud-dialog__panel--navigation .cud-button--secondary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--cud-hero-text) 12%, transparent);
+}
+
 @starting-style {
   .cud-dialog[open] {
     opacity: 0;
@@ -329,7 +361,7 @@ button:focus-visible {
 
 .cud-member-qr {
   display: block;
-  width: clamp(144px, 20svh, 192px);
+  width: clamp(176px, 24svh, 224px);
   height: auto;
   aspect-ratio: 1;
 }
@@ -361,22 +393,15 @@ button:focus-visible {
   }
 
   .cud-member-qr {
-    width: clamp(118px, 20svh, 180px);
+    width: clamp(128px, 22svh, 192px);
   }
 
-  .cud-carnet-footnote {
-    margin-top: 2px;
-  }
 }
 
 @media (max-width: 767px) and (max-height: 700px) {
   .cud-carnet-main {
     gap: 4px;
     padding-block: 4px;
-  }
-
-  .cud-carnet-description {
-    display: none;
   }
 
   .cud-carnet-intro h1 {
@@ -408,10 +433,6 @@ button:focus-visible {
     width: clamp(108px, 18svh, 136px);
   }
 
-  .cud-member-secondary {
-    display: none;
-  }
-
   .cud-carnet-mobile-actions button {
     min-height: 44px;
     font-size: 11px;
@@ -440,9 +461,7 @@ button:focus-visible {
     font-size: 1.5rem;
   }
 
-  .cud-carnet-description,
-  .cud-member-period,
-  .cud-member-secondary {
+  .cud-member-period {
     display: none;
   }
 
@@ -474,18 +493,50 @@ button:focus-visible {
   }
 
   .cud-member-qr {
-    width: clamp(100px, 25svh, 104px);
+    width: clamp(108px, 28svh, 116px);
   }
 
-  .cud-member-card > p:nth-of-type(2) {
-    margin-top: 2px;
-    font-size: 8px;
+}
+
+@media (orientation: portrait) and (min-width: 768px) {
+  .cud-carnet-main {
+    max-width: 760px;
+    justify-content: flex-start;
+    padding-block: clamp(24px, 5svh, 80px) 24px;
   }
 
-  .cud-carnet-footnote {
+  .cud-carnet-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(20px, 4svh, 40px);
+  }
+
+  .cud-carnet-intro {
+    text-align: center;
+  }
+
+  .cud-carnet-intro > div {
+    justify-content: center;
+  }
+
+  .cud-carnet-actions {
     display: none;
-    margin-top: 0;
-    font-size: 8px;
-    line-height: 1.2;
+  }
+
+  .cud-carnet-card,
+  .cud-carnet-mobile-actions {
+    width: min(100%, 640px);
+    margin-inline: auto;
+  }
+
+  .cud-carnet-mobile-actions {
+    display: grid;
+  }
+
+  .cud-member-card {
+    padding: clamp(24px, 3vw, 36px);
+  }
+
+  .cud-member-qr {
+    width: clamp(224px, 28svh, 320px);
   }
 }
