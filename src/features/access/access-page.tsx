@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -13,6 +13,14 @@ import type { components } from "@/lib/api/schema";
 
 type SubjectType = "MEMBER" | "GUEST";
 type AccessDirection = "ENTRY" | "EXIT";
+
+interface BarcodeDetectorLike {
+  detect(source: HTMLVideoElement): Promise<Array<{ rawValue: string }>>;
+}
+
+interface BarcodeDetectorConstructor {
+  new (options?: { formats: string[] }): BarcodeDetectorLike;
+}
 
 interface AccessEvent {
   accessId: string;
@@ -68,6 +76,11 @@ export function AccessPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [scanLoading, setScanLoading] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [qrToken, setQrToken] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
   const [manualLoading, setManualLoading] = useState(false);
   const [showManualDialog, setShowManualDialog] = useState(false);
   const [manualForm, setManualForm] = useState({
@@ -170,6 +183,69 @@ export function AccessPage() {
     }
   };
 
+  const stopCamera = useCallback(() => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOpen(false);
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    setCameraError(null);
+    const detector = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
+    if (!detector) {
+      setCameraError("Este navegador no permite detectar códigos QR directamente. Usa Chrome o Edge, o ingresa el token manualmente.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("El dispositivo no permite acceder a la cámara desde este contexto. Usa HTTPS o localhost.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      cameraStreamRef.current = stream;
+      setCameraOpen(true);
+      requestAnimationFrame(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          void videoRef.current.play();
+        }
+      });
+    } catch {
+      setCameraError("No se pudo abrir la cámara. Revisa el permiso del navegador o usa el ingreso manual del token.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!cameraOpen || !videoRef.current) return;
+    const detector = new ((window as unknown as { BarcodeDetector: BarcodeDetectorConstructor }).BarcodeDetector)({ formats: ["qr_code"] });
+    let animationFrame = 0;
+    let active = true;
+    const detect = async (): Promise<void> => {
+      if (!active || !videoRef.current) return;
+      try {
+        const codes = await detector.detect(videoRef.current);
+        const token = codes[0]?.rawValue?.trim();
+        if (token) {
+          setQrToken(token);
+          stopCamera();
+          toast.success("QR detectado. Elige entrada o salida para registrarlo.");
+          return;
+        }
+      } catch {
+        setCameraError("No se pudo leer ese código QR. Asegúrate de que esté enfocado y vuelve a intentarlo.");
+      }
+      animationFrame = requestAnimationFrame(() => void detect());
+    };
+    void detect();
+    return () => {
+      active = false;
+      cancelAnimationFrame(animationFrame);
+    };
+  }, [cameraOpen, stopCamera]);
+
+  useEffect(() => () => stopCamera(), [stopCamera]);
+
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setManualLoading(true);
@@ -268,10 +344,12 @@ export function AccessPage() {
                     <Input
                       label="Token QR"
                       placeholder="Pega o escanea el token QR"
+                      value={qrToken}
+                      onChange={(event) => setQrToken(event.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          void handleScan((e.target as HTMLInputElement).value, "ENTRY");
+                          void handleScan(qrToken, "ENTRY");
                         }
                       }}
                     />
@@ -279,10 +357,7 @@ export function AccessPage() {
                   <div className="flex gap-2">
                     <Button
                       className="flex-1"
-                      onClick={() => {
-                        const input = document.querySelector('input[placeholder="Pega o escanea el token QR"]') as HTMLInputElement;
-                        if (input) void handleScan(input.value, "ENTRY");
-                      }}
+                      onClick={() => void handleScan(qrToken, "ENTRY")}
                       disabled={scanLoading}
                     >
                       {scanLoading ? "Registrando..." : "Registrar entrada"}
@@ -290,15 +365,23 @@ export function AccessPage() {
                     <Button
                       variant="secondary"
                       className="flex-1"
-                      onClick={() => {
-                        const input = document.querySelector('input[placeholder="Pega o escanea el token QR"]') as HTMLInputElement;
-                        if (input) void handleScan(input.value, "EXIT");
-                      }}
+                      onClick={() => void handleScan(qrToken, "EXIT")}
                       disabled={scanLoading}
                     >
                       {scanLoading ? "Registrando..." : "Registrar salida"}
                     </Button>
                   </div>
+                </div>
+                <div className="space-y-3">
+                  {cameraOpen ? (
+                    <div className="overflow-hidden rounded-lg border border-cud-border bg-black">
+                      <video ref={videoRef} className="aspect-video w-full object-cover" muted playsInline aria-label="Vista previa de la cámara para escanear un código QR" />
+                      <Button variant="secondary" className="m-3" onClick={stopCamera}>Cerrar cámara</Button>
+                    </div>
+                  ) : (
+                    <Button variant="secondary" className="w-full sm:w-auto" onClick={() => void startCamera()}>Abrir cámara para escanear</Button>
+                  )}
+                  {cameraError ? <p role="alert" className="text-sm text-cud-danger">{cameraError}</p> : null}
                 </div>
                 <p className="text-xs text-cud-text-muted">
                   El token QR es de un solo uso y expira a los 60 segundos. Genera uno nuevo desde el carnet o el pase de invitado.

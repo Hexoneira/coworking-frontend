@@ -11,8 +11,13 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { useLogout } from "@/features/auth/use-logout";
 import { useWorkspaceSession } from "@/features/workspace/workspace-session-provider";
+import { isWorkspaceAdministrator } from "@/features/workspace/routing";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
+import {
+  getQrSecondsRemaining,
+  QR_CREDENTIAL_LIFETIME_SECONDS,
+} from "./qr-lifetime";
 
 interface QRCredential {
   qrToken: string;
@@ -40,11 +45,16 @@ export function MemberCredentialCard({
   timeRemaining: number;
 }>) {
   const isExpired = qrCredential ? new Date(qrCredential.expiresAt) < new Date() : true;
+  const progressValue = Math.min(
+    QR_CREDENTIAL_LIFETIME_SECONDS,
+    Math.max(0, timeRemaining),
+  );
+  const countdownLabel = `${String(Math.floor(progressValue / 60)).padStart(2, "0")}:${String(progressValue % 60).padStart(2, "0")}`;
 
   return (
     <article
-      aria-label="Carnet digital con credencial QR temporal"
-      className="cud-member-card relative isolate overflow-hidden rounded-[var(--cud-radius-lg)] bg-cud-auth-panel p-4 text-cud-hero-text shadow-[var(--cud-shadow-card)] sm:p-6"
+      aria-label="Carnet digital con código QR de acceso"
+      className="cud-member-card relative isolate overflow-hidden rounded-[var(--cud-radius-lg)] bg-cud-auth-panel p-5 text-cud-hero-text shadow-[var(--cud-shadow-card)] sm:p-7"
     >
       <div
         aria-hidden="true"
@@ -59,23 +69,20 @@ export function MemberCredentialCard({
           className="h-auto w-[150px] sm:w-[180px]"
           priority
         />
-        <span className="shrink-0 rounded-full border border-cud-hero-muted/40 px-2.5 py-1 font-mono text-[10px] tracking-wide text-cud-hero-text">
-          MIEMBRO
-        </span>
       </div>
 
-      <p className="cud-member-period relative z-10 mt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-cud-hero-muted sm:mt-6">
+      <p className="cud-member-period relative z-10 mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-cud-hero-muted sm:mt-4">
         CARNET DIGITAL · PERÍODO 2026-3
       </p>
 
       <div className="cud-member-identity relative z-10 mt-2">
-        <h2 className="break-words text-xl font-semibold leading-tight sm:text-2xl">
+        <h2 className="break-words text-xl font-semibold leading-tight sm:text-[1.75rem]">
           {name}
         </h2>
         <p className="mt-1 text-xs text-cud-hero-muted sm:text-sm">{role}</p>
       </div>
 
-      <div className="cud-member-status relative z-10 mt-3 flex flex-wrap items-center gap-2">
+      <div className="cud-member-status relative z-10 mt-2 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-cud-paper px-3 py-1 font-mono text-[10px] text-cud-hero-bg">
           {groupName}
         </span>
@@ -85,24 +92,43 @@ export function MemberCredentialCard({
         />
       </div>
 
-      <div className="cud-member-qr-wrap relative z-10 mx-auto mt-3 flex w-fit flex-col items-center rounded-md bg-white p-2.5 sm:mt-5 sm:p-3">
+      <div className="cud-member-qr-wrap relative z-10 mx-auto mt-3 flex w-fit flex-col items-center rounded-md bg-white p-2.5 sm:mt-4 sm:p-3">
         {hasActiveMembership && qrCredential && !isExpired ? (
           <>
             <QRCodeSVG
               value={qrCredential.qrToken}
-              size={192}
+              size={224}
               level="M"
               includeMargin
               bgColor="#FFFFFF"
               fgColor="#000000"
-              title="Credencial QR temporal — válida 60 segundos, un solo uso"
+              title="Código QR de acceso"
               className="cud-member-qr"
             />
-            <div className="mt-2 text-center">
-              <p className="font-mono text-[10px] text-cud-qr-text">
-                Expira en {timeRemaining}s
-              </p>
-              <p className="text-[9px] text-cud-qr-muted">Token opaco · Un solo uso · Sin datos personales</p>
+            <div className="mt-2 w-full max-w-[224px]">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="font-mono text-[10px] text-cud-qr-muted">Renueva en</p>
+                <p className="font-mono text-[10px] tabular-nums text-cud-qr-text">
+                  {countdownLabel}
+                </p>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Tiempo restante del código QR"
+                aria-valuemin={0}
+                aria-valuemax={QR_CREDENTIAL_LIFETIME_SECONDS}
+                aria-valuenow={progressValue}
+                aria-valuetext={`Quedan ${progressValue} segundos`}
+                className="h-1 overflow-hidden rounded-full bg-cud-surface-muted"
+              >
+                <div
+                  aria-hidden="true"
+                  className="h-full bg-cud-accent transition-[width] duration-1000 ease-linear motion-reduce:transition-none"
+                  style={{
+                    width: `${(progressValue / QR_CREDENTIAL_LIFETIME_SECONDS) * 100}%`,
+                  }}
+                />
+              </div>
             </div>
           </>
         ) : hasActiveMembership && qrCredential && isExpired ? (
@@ -142,12 +168,6 @@ export function MemberCredentialCard({
         )}
       </div>
 
-      <p className="relative z-10 mt-2 text-center font-mono text-[9px] uppercase tracking-[0.1em] text-cud-hero-text sm:mt-3 sm:text-[10px]">
-        CREDENCIAL QR TEMPORAL · 60s · UN SOLO USO
-      </p>
-      <p className="cud-member-secondary relative z-10 mt-1 text-center text-xs text-cud-hero-muted">
-        Presenta este QR en el punto de acceso para registrar tu ingreso o salida
-      </p>
     </article>
   );
 }
@@ -176,8 +196,15 @@ export function MemberCardPage() {
       const res = await apiClient.post("/users/me/access-credential", {
         idempotencyOperation: `generateQR-${session.user.id}`,
       });
+      const secondsRemaining = getQrSecondsRemaining(res.expiresAt, Date.now());
+      if (secondsRemaining === 0) {
+        setQrCredential(null);
+        setCountdown(0);
+        toast.error("La credencial llegó vencida. Intenta generarla de nuevo.");
+        return;
+      }
       setQrCredential(res);
-      setCountdown(60);
+      setCountdown(secondsRemaining);
     } catch {
       toast.error("No se pudo generar la credencial QR");
     } finally {
@@ -195,13 +222,35 @@ export function MemberCardPage() {
   }, [session.user.active, membership?.status, generateQR]);
 
   useEffect(() => {
-    if (countdown > 0) {
-      const timer = setInterval(() => {
-        setCountdown((c) => Math.max(0, c - 1));
-      }, 1000);
-      return () => clearInterval(timer);
+    if (!qrCredential) return;
+
+    const initialRemaining = getQrSecondsRemaining(
+      qrCredential.expiresAt,
+      Date.now(),
+    );
+
+    if (initialRemaining === 0) {
+      const timer = window.setTimeout(() => {
+        void generateQR();
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
-  }, [countdown]);
+
+    const timer = window.setInterval(() => {
+      const secondsRemaining = getQrSecondsRemaining(
+        qrCredential.expiresAt,
+        Date.now(),
+      );
+      setCountdown(secondsRemaining);
+
+      if (secondsRemaining === 0) {
+        window.clearInterval(timer);
+        void generateQR();
+      }
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [generateQR, qrCredential]);
 
   const handleRegenerateQR = () => {
     setQrCredential(null);
@@ -217,7 +266,30 @@ export function MemberCardPage() {
         Saltar al contenido
       </a>
       <header className="flex h-14 items-center justify-between gap-3 border-b border-cud-border bg-cud-surface px-4 sm:h-[68px] sm:px-8">
-        <BrandLogo width={190} priority />
+        <div className="flex min-w-0 items-center gap-2">
+          {isWorkspaceAdministrator(session) ? (
+            <Link
+              href="/resumen"
+              aria-label="Volver al resumen"
+              className="flex size-11 shrink-0 items-center justify-center gap-2 rounded-md text-cud-text transition-colors hover:bg-cud-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cud-focus sm:w-auto sm:px-3"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="size-5"
+              >
+                <path d="M19 12H5m7 7-7-7 7-7" />
+              </svg>
+              <span className="sr-only sm:not-sr-only">Volver al resumen</span>
+            </Link>
+          ) : null}
+          <BrandLogo width={190} priority />
+        </div>
         <div className="flex items-center gap-2">
           <span className="hidden font-mono text-[10px] uppercase tracking-wider text-cud-text-muted sm:block">
             {fullName}
@@ -249,9 +321,9 @@ export function MemberCardPage() {
 
       <main
         id="carnet-main"
-        className="cud-carnet-main mx-auto flex w-full max-w-[1180px] flex-col justify-center px-4 py-3 sm:px-8 sm:py-5"
+        className="cud-carnet-main mx-auto flex w-full max-w-[1280px] flex-col justify-center px-4 py-3 sm:px-8 sm:py-5"
       >
-        <div className="cud-carnet-layout grid min-h-0 items-center gap-3 sm:gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(380px,0.8fr)] lg:gap-12">
+        <div className="cud-carnet-layout grid min-h-0 items-center gap-3 sm:gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(380px,0.8fr)] lg:gap-8">
           <section className="cud-carnet-intro order-1 min-w-0">
             <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-cud-text-muted sm:text-[10px]">
               TU ESPACIO · TU COMUNIDAD
@@ -259,18 +331,11 @@ export function MemberCardPage() {
             <h1 className="mt-1 text-[25px] font-semibold leading-tight tracking-tight text-cud-text sm:mt-2 sm:text-4xl">
               Hola, {session.user.firstName}.
             </h1>
-            <p className="cud-carnet-description mt-1 max-w-[440px] text-xs leading-5 text-cud-text-muted sm:mt-3 sm:text-base sm:leading-7">
-              Tu carnet te identifica en el tercer piso. El código QR temporal
-              se genera al momento y expira en 60 segundos.
-            </p>
             <div className="mt-2 flex flex-wrap items-center gap-2 lg:mt-5">
               <StatusBadge
                 tone={membership ? "success" : "warning"}
                 label={membership ? "Membresía activa" : "Consulta tu membresía"}
               />
-              <span className="font-mono text-[9px] uppercase tracking-wide text-cud-text-muted sm:text-[10px]">
-                PERÍODO 2026-3
-              </span>
             </div>
             <div className="cud-carnet-actions mt-3 hidden grid-cols-2 gap-2 lg:mt-6 lg:flex">
               <Link href="/prestamos" className="cud-button cud-button--primary w-full px-2 text-xs sm:text-sm lg:w-auto lg:px-4">
@@ -279,15 +344,6 @@ export function MemberCardPage() {
               <Link href="/invitados" className="cud-button cud-button--secondary w-full px-2 text-xs sm:text-sm lg:w-auto lg:px-4">
                 Invitar persona
               </Link>
-            </div>
-            <div className="cud-carnet-guidance mt-3 hidden border-t border-cud-border pt-3 lg:block">
-              <p className="font-mono text-[10px] uppercase tracking-wide text-cud-text">
-                Acceso con trazabilidad
-              </p>
-              <p className="mt-1 max-w-[420px] text-sm leading-6 text-cud-text-muted">
-                El QR temporal lo emite el servicio y solo contiene un token opaco;
-                nunca datos personales. Expira a los 60 segundos y es de un solo uso.
-              </p>
             </div>
           </section>
 
@@ -313,12 +369,6 @@ export function MemberCardPage() {
           </div>
         </div>
 
-        <p
-          role="note"
-          className="cud-carnet-footnote mt-2 text-center font-mono text-[9px] leading-4 text-cud-text-muted sm:mt-4 sm:text-[10px]"
-        >
-          QR TEMPORAL · 60s · UN SOLO USO · SIN DATOS PERSONALES
-        </p>
       </main>
 
     </div>
