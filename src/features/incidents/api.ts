@@ -5,6 +5,7 @@ export type Incident = components["schemas"]["Incident"];
 export type IncidentType = components["schemas"]["IncidentType"];
 export type IncidentStatus = components["schemas"]["IncidentStatus"];
 type CreateIncidentRequest = components["schemas"]["CreateIncidentRequest"];
+type CreateIncidentPayload = CreateIncidentRequest & { responsibleUserId: string };
 type ActivateIncidentRequest = components["schemas"]["ActivateIncidentRequest"];
 type SettleOrAnnulIncidentRequest = components["schemas"]["SettleOrAnnulIncidentRequest"];
 type PaginatedResponse<T> = components["schemas"]["PaginatedResponse"] & { items: T[] };
@@ -34,7 +35,7 @@ export async function listIncidents(params?: {
 }
 
 export async function createIncident(
-  data: CreateIncidentRequest,
+  data: CreateIncidentPayload,
   idempotencyKey: string,
 ): Promise<Incident> {
   return apiClient.post("/incidents", { body: data, idempotencyKey });

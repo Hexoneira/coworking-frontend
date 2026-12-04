@@ -20,7 +20,10 @@ import {
   generateIdempotencyKey,
   type Incident,
 } from "./api";
+import { toAuthErrorView } from "@/features/auth/errors";
 import { useWorkspaceSession } from "@/features/workspace/workspace-session-provider";
+import { apiClient } from "@/lib/api/client";
+import type { User } from "@/lib/bff/group-store";
 
 export function ConvivenciaPage() {
   const { session } = useWorkspaceSession();
@@ -50,6 +53,37 @@ export function ConvivenciaPage() {
   const [isActivating, setIsActivating] = useState(false);
   const [isSettling, setIsSettling] = useState(false);
   const [isAnnuling, setIsAnnuling] = useState(false);
+  const [responsibleUsers, setResponsibleUsers] = useState<User[]>([]);
+  const [areResponsibleUsersLoading, setAreResponsibleUsersLoading] = useState(false);
+  const [responsibleUsersError, setResponsibleUsersError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!createDialogOpen || !isGlobalAdmin) return;
+    const controller = new AbortController();
+    let active = true;
+
+    async function loadUsers(): Promise<void> {
+      setAreResponsibleUsersLoading(true);
+      setResponsibleUsersError(null);
+      try {
+        const page = await apiClient.get("/users", {
+          query: { active: true, page: 1, pageSize: 100 },
+          signal: controller.signal,
+        });
+        if (active) setResponsibleUsers(page.items);
+      } catch (caught) {
+        if (active) setResponsibleUsersError(toAuthErrorView(caught).description);
+      } finally {
+        if (active) setAreResponsibleUsersLoading(false);
+      }
+    }
+
+    void loadUsers();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [createDialogOpen, isGlobalAdmin]);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +139,7 @@ export function ConvivenciaPage() {
     type: Incident["type"];
     description: string;
     occurredAt: string;
+    responsibleUserId: string;
   }) => {
     setIsCreating(true);
     try {
@@ -302,6 +337,9 @@ export function ConvivenciaPage() {
         onClose={() => setCreateDialogOpen(false)}
         onSubmit={handleCreateIncident}
         isSubmitting={isCreating}
+        users={responsibleUsers}
+        isLoadingUsers={areResponsibleUsersLoading}
+        usersError={responsibleUsersError}
       />
 
       <IncidentDetailDialog
