@@ -11,6 +11,7 @@ import { WorkspaceMetricCard } from "./metric-card";
 import { MorphingDialog } from "./morphing-dialog";
 import { ServerErrorAlert } from "@/features/auth/components/server-error-alert";
 import { useGroupDirectory } from "./use-group-directory";
+import { countCurrentGroupAdministrators } from "./use-group-memberships";
 import { useWorkspaceSession } from "./workspace-session-provider";
 import { toAuthErrorView, type AuthErrorView } from "@/features/auth/errors";
 import { apiClient } from "@/lib/api/client";
@@ -39,6 +40,8 @@ export function AdminGroupsPage() {
     return ids;
   }, [membershipsByGroup]);
   const candidates = users.filter((user) => !assignedUserIds.has(user.id));
+  const getAdminCount = (groupId: string): number =>
+    countCurrentGroupAdministrators(membershipsByGroup[groupId] ?? []);
 
   useEffect(() => {
     if (!isGlobalAdmin) router.replace("/resumen");
@@ -153,10 +156,11 @@ export function AdminGroupsPage() {
                   <StatusBadge tone={group.active ? "success" : "info"} label={group.active ? "Activo" : "Inactivo"} />
                 </div>
                 <p className="mt-3 text-sm text-cud-text-muted">{group.description}</p>
-                <p className="mt-2 font-mono text-xs text-cud-text-muted">Administradores: {group.adminCount}</p>
+                <p className="mt-2 font-mono text-xs text-cud-text-muted">Administradores: {getAdminCount(group.id)}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button variant="secondary" className="min-h-11 px-3 text-sm" onClick={() => openEditDialog(group)}>Editar</Button>
                   <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => void toggleGroup(group)}>{group.active ? "Desactivar grupo" : "Activar grupo"}</Button>
+                  <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => router.push("/miembros")}>Administrar miembros</Button>
                 </div>
               </article>
             ))}
@@ -178,7 +182,7 @@ export function AdminGroupsPage() {
                       <span className="block font-medium text-cud-text">{group.name}</span>
                       <span className="mt-1 block font-mono text-xs text-cud-text-muted">{group.id} · {group.description}</span>
                     </th>
-                    <td className="px-2 py-4 font-mono text-xs">{group.adminCount}</td>
+                    <td className="px-2 py-4 font-mono text-xs">{getAdminCount(group.id)}</td>
                     <td className="px-2 py-4">
                       <StatusBadge tone={group.active ? "success" : "info"} label={group.active ? "Activo" : "Inactivo"} />
                     </td>
@@ -188,6 +192,7 @@ export function AdminGroupsPage() {
                         <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => void toggleGroup(group)}>
                           {group.active ? "Desactivar grupo" : "Activar grupo"}
                         </Button>
+                        <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => router.push("/miembros")}>Administrar miembros</Button>
                       </div>
                     </td>
                   </tr>

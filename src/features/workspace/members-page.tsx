@@ -13,6 +13,7 @@ import type { Membership, MembershipHistorySegment, User } from "@/lib/bff/group
 import { WorkspaceMetricCard } from "./metric-card";
 import { MorphingDialog } from "./morphing-dialog";
 import { useGroupDirectory } from "./use-group-directory";
+import { countCurrentGroupAdministrators } from "./use-group-memberships";
 import { useGroupMemberships } from "./use-group-memberships";
 import { useWorkspaceSession } from "./workspace-session-provider";
 import { getWorkspaceEnumLabel } from "./enum-label";
@@ -37,9 +38,15 @@ export function MembersPage() {
   const adminMembership = session.memberships.find(
     (membership) => membership.groupRole === "GROUP_ADMIN" && membership.status === "ACTIVE",
   );
-  const groupId = adminMembership?.groupId;
   const isGlobalAdmin = session.user.globalRole === "GLOBAL_ADMIN";
   const { users, groups, isLoading: isDirectoryLoading, error: directoryError, reload: reloadDirectory } = useGroupDirectory(isGlobalAdmin);
+  const [selectedGroupId, setSelectedGroupId] = useState("");
+  const defaultGroupId = groups.find((group) => group.active)?.id ?? groups[0]?.id;
+  const groupId = isGlobalAdmin
+    ? groups.some((group) => group.id === selectedGroupId)
+      ? selectedGroupId
+      : defaultGroupId
+    : adminMembership?.groupId;
   const [administratorsAtInput, setAdministratorsAtInput] = useState("");
   const [administratorsAt, setAdministratorsAt] = useState<string>();
   const { memberships, administrators, isLoading, error, reload } = useGroupMemberships(groupId, administratorsAt);
@@ -54,8 +61,8 @@ export function MembersPage() {
   const [userSearchError, setUserSearchError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!adminMembership) router.replace("/carnet");
-  }, [adminMembership, router]);
+    if (!isGlobalAdmin && !adminMembership) router.replace("/carnet");
+  }, [adminMembership, isGlobalAdmin, router]);
 
   useEffect(() => {
     if (dialog !== "create" || !isGlobalAdmin) return;
@@ -89,19 +96,33 @@ export function MembersPage() {
     };
   }, [dialog, isGlobalAdmin, userSearch]);
 
-  if (!adminMembership) return null;
+  if (!isGlobalAdmin && !adminMembership) return null;
   if (isLoading || isDirectoryLoading) return <LoadingState title="Consultando miembros" />;
   const currentError = error ?? directoryError;
   if (currentError) {
     return <ErrorState title={currentError.title} description={currentError.description} code={currentError.code} onRetry={() => { reload(); reloadDirectory(); }} />;
   }
+  if (isGlobalAdmin && groups.length === 0) {
+    return <EmptyState title="No hay grupos para administrar" description="Crea primero un grupo de trabajo desde la administración global." />;
+  }
+  if (!groupId) return <LoadingState title="Seleccionando grupo" />;
 
-  const groupName = groups.find((group) => group.id === groupId)?.name ?? adminMembership.groupName;
+  const groupName = groups.find((group) => group.id === groupId)?.name ?? adminMembership?.groupName ?? "Grupo de trabajo";
   const getMemberName = (userId: string): string | undefined => {
     const user = users.find((item) => item.id === userId);
     if (user) return `${user.firstName} ${user.lastName}`;
     return administrators.find((admin) => admin.userId === userId)?.userName;
   };
+  const displayedAdministrators = administratorsAt
+    ? administrators
+    : memberships
+        .filter((membership) => membership.groupRole === "GROUP_ADMIN" && membership.status === "ACTIVE")
+        .map((membership) => ({
+          userId: membership.userId,
+          userName: getMemberName(membership.userId) ?? membership.userId,
+          groupRole: membership.groupRole,
+          since: null,
+        }));
   const filtered = memberships.filter((membership) => {
     const haystack = `${getMemberName(membership.userId) ?? ""} ${membership.userId}`.toLocaleLowerCase("es");
     return haystack.includes(query.trim().toLocaleLowerCase("es"));
@@ -139,6 +160,15 @@ export function MembersPage() {
   function resetAdministratorsQuery(): void {
     setAdministratorsAtInput("");
     setAdministratorsAt(undefined);
+  }
+
+  function changeGroup(groupId: string): void {
+    setSelectedGroupId(groupId);
+    setAdministratorsAtInput("");
+    setAdministratorsAt(undefined);
+    setQuery("");
+    setDialog(null);
+    setSelected(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -185,9 +215,24 @@ export function MembersPage() {
         <Button onClick={openCreate}>Agregar miembro</Button>
       </div>
 
+      {isGlobalAdmin ? (
+        <div className="max-w-sm">
+          <Input
+            label="Grupo de trabajo"
+            as="select"
+            value={groupId ?? ""}
+            onChange={(event) => changeGroup(event.target.value)}
+          >
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>{group.name}</option>
+            ))}
+          </Input>
+        </div>
+      ) : null}
+
       <section aria-label="Indicadores de miembros" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <WorkspaceMetricCard label="Miembros activos" value={memberships.filter((membership) => membership.status === "ACTIVE").length} />
-        <WorkspaceMetricCard label="Administradores" value={administrators.length} />
+        <WorkspaceMetricCard label="Administradores" value={countCurrentGroupAdministrators(memberships)} />
         <WorkspaceMetricCard label="Suspendidos" value={memberships.filter((membership) => membership.status === "SUSPENDED").length} />
         <WorkspaceMetricCard label="Finalizadas" value={memberships.filter((membership) => membership.status === "ENDED").length} />
       </section>
@@ -267,7 +312,7 @@ export function MembersPage() {
             {administratorsAt ? <Button type="button" variant="secondary" onClick={resetAdministratorsQuery}>Ver vigentes</Button> : null}
           </div>
         </form>
-        {administrators.length === 0 ? (
+        {displayedAdministrators.length === 0 ? (
           <div className="mt-4">
             <EmptyState
               title={administratorsAt ? "Sin administradores para esa fecha" : "Sin administradores vigentes"}
@@ -276,8 +321,13 @@ export function MembersPage() {
           </div>
         ) : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {administrators.map((admin) => (
-              <li key={admin.userId} className="rounded-md border border-cud-border p-4"><p className="font-medium">{admin.userName}</p><p className="mt-1 font-mono text-xs text-cud-text-muted">{admin.groupRole} · desde {new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(new Date(admin.since))}</p></li>
+            {displayedAdministrators.map((admin) => (
+              <li key={admin.userId} className="rounded-md border border-cud-border p-4">
+                <p className="font-medium">{admin.userName}</p>
+                <p className="mt-1 font-mono text-xs text-cud-text-muted">
+                  {getWorkspaceEnumLabel(admin.groupRole)} · {admin.since ? `desde ${new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(new Date(admin.since))}` : "vigente"}
+                </p>
+              </li>
             ))}
           </ul>
         )}

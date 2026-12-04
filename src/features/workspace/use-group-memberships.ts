@@ -5,6 +5,14 @@ import { apiClient } from "@/lib/api/client";
 import { toAuthErrorView, type AuthErrorView } from "@/features/auth/errors";
 import type { GroupAdministrator, Membership } from "@/lib/bff/group-store";
 
+export function countCurrentGroupAdministrators(
+  memberships: readonly Pick<Membership, "groupRole" | "status">[],
+): number {
+  return memberships.filter(
+    (membership) => membership.groupRole === "GROUP_ADMIN" && membership.status === "ACTIVE",
+  ).length;
+}
+
 export interface GroupMemberships {
   memberships: Membership[];
   administrators: GroupAdministrator[];
