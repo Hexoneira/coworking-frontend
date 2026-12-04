@@ -3,7 +3,38 @@ import { handleAccessMock } from "./access-mock";
 import { resetAccessMockState, listInvitationRecords, listAccessEventRecords } from "./access-store";
 import { createIncidentRecord, resetIncidentMockState, saveIncidentRecord } from "./incident-store";
 import { resetGroupMockState } from "./group-store";
-import { createTestRequest as accessRequest, loginMockUser as login, resetMockTestAuth } from "./test-utils";
+import { createTestRequest as accessRequest, loginMockUser as login, resetMockTestAuth, type MockTestSession } from "./test-utils";
+
+type Direction = "ENTRY" | "EXIT";
+
+async function postAccess(session: MockTestSession, path: "/access-events/scan" | "/access-events/manual" | "/users/me/access-credential", body: unknown, requestId: string) {
+  return handleAccessMock({
+    request: accessRequest(path, "POST", {}, session, body),
+    route: { path, method: "POST", params: {} },
+    requestId,
+  });
+}
+
+async function issueCredential(session: MockTestSession, requestId: string) {
+  const res = await postAccess(session, "/users/me/access-credential", undefined, requestId);
+  expect(res.status).toBe(200);
+  return res.json();
+}
+
+async function scanAccess(session: MockTestSession, qrToken: string, direction: Direction, requestId: string) {
+  const res = await postAccess(session, "/access-events/scan", { qrToken, direction, checkpointId: "THIRD_FLOOR_RECEPTION" }, requestId);
+  expect(res.status).toBe(201);
+  return res;
+}
+
+async function expectOccupancyMembers(session: MockTestSession, total: number, requestId: string) {
+  const res = await handleAccessMock({
+    request: accessRequest("/access-events/current", "GET", {}, session),
+    route: { path: "/access-events/current", method: "GET", params: {} },
+    requestId,
+  });
+  expect((await res.json()).totalMembers).toBe(total);
+}
 
 beforeEach(() => {
   process.env.MOCK_MEMBER_PASSWORD = "clave-temporal-segura";
@@ -210,113 +241,32 @@ describe("handleAccessMock - Access Events Scan", () => {
   it("permite emitir un nuevo QR para salir y actualiza la ocupación", async () => {
     const memberSession = await login("20232020172", "clave-temporal-segura");
     const receptionSession = await login("1000000001", "temporal-admin-2026");
-    const firstCredentialResponse = await handleAccessMock({
-      request: accessRequest("/users/me/access-credential", "POST", {}, memberSession),
-      route: { path: "/users/me/access-credential", method: "POST", params: {} },
-      requestId: "test-entry-credential",
-    });
-    const firstCredential = await firstCredentialResponse.json();
-    const entryResponse = await handleAccessMock({
-      request: accessRequest(
-        "/access-events/scan",
-        "POST",
-        {},
-        receptionSession,
-        {
-          qrToken: firstCredential.qrToken,
-          direction: "ENTRY",
-          checkpointId: "THIRD_FLOOR_RECEPTION",
-        },
-      ),
-      route: { path: "/access-events/scan", method: "POST", params: {} },
-      requestId: "test-member-entry",
-    });
-    expect(entryResponse.status).toBe(201);
+    const firstCredential = await issueCredential(memberSession, "test-entry-credential");
+    await scanAccess(receptionSession, firstCredential.qrToken, "ENTRY", "test-member-entry");
 
-    const exitCredentialResponse = await handleAccessMock({
-      request: accessRequest("/users/me/access-credential", "POST", {}, memberSession),
-      route: { path: "/users/me/access-credential", method: "POST", params: {} },
-      requestId: "test-exit-credential",
-    });
-    expect(exitCredentialResponse.status).toBe(200);
-    const exitCredential = await exitCredentialResponse.json();
-    const exitResponse = await handleAccessMock({
-      request: accessRequest(
-        "/access-events/scan",
-        "POST",
-        {},
-        receptionSession,
-        {
-          qrToken: exitCredential.qrToken,
-          direction: "EXIT",
-          checkpointId: "THIRD_FLOOR_RECEPTION",
-        },
-      ),
-      route: { path: "/access-events/scan", method: "POST", params: {} },
-      requestId: "test-member-exit",
-    });
+    const exitCredential = await issueCredential(memberSession, "test-exit-credential");
+    await scanAccess(receptionSession, exitCredential.qrToken, "EXIT", "test-member-exit");
 
-    expect(exitResponse.status).toBe(201);
-    const occupancyResponse = await handleAccessMock({
-      request: accessRequest("/access-events/current", "GET", {}, receptionSession),
-      route: { path: "/access-events/current", method: "GET", params: {} },
-      requestId: "test-occupancy-after-exit",
-    });
-    expect((await occupancyResponse.json()).totalMembers).toBe(0);
+    await expectOccupancyMembers(receptionSession, 0, "test-occupancy-after-exit");
     expect(listAccessEventRecords().find((event) => event.direction === "ENTRY")?.exitAt).not.toBeNull();
   });
 
   it("actualiza la ocupación al registrar una salida manual", async () => {
     const memberSession = await login("20232020172", "clave-temporal-segura");
     const receptionSession = await login("1000000001", "temporal-admin-2026");
-    const credentialResponse = await handleAccessMock({
-      request: accessRequest("/users/me/access-credential", "POST", {}, memberSession),
-      route: { path: "/users/me/access-credential", method: "POST", params: {} },
-      requestId: "test-manual-exit-credential",
-    });
-    const credential = await credentialResponse.json();
-    const entryResponse = await handleAccessMock({
-      request: accessRequest(
-        "/access-events/scan",
-        "POST",
-        {},
-        receptionSession,
-        {
-          qrToken: credential.qrToken,
-          direction: "ENTRY",
-          checkpointId: "THIRD_FLOOR_RECEPTION",
-        },
-      ),
-      route: { path: "/access-events/scan", method: "POST", params: {} },
-      requestId: "test-manual-exit-entry",
-    });
-    expect(entryResponse.status).toBe(201);
+    const credential = await issueCredential(memberSession, "test-manual-exit-credential");
+    await scanAccess(receptionSession, credential.qrToken, "ENTRY", "test-manual-exit-entry");
 
-    const exitResponse = await handleAccessMock({
-      request: accessRequest(
-        "/access-events/manual",
-        "POST",
-        {},
-        receptionSession,
-        {
-          subjectType: "MEMBER",
-          memberId: "U001",
-          direction: "EXIT",
-          checkpointId: "THIRD_FLOOR_RECEPTION",
-          reason: "Validación de salida manual",
-        },
-      ),
-      route: { path: "/access-events/manual", method: "POST", params: {} },
-      requestId: "test-manual-exit",
-    });
+    const exitResponse = await postAccess(receptionSession, "/access-events/manual", {
+      subjectType: "MEMBER",
+      memberId: "U001",
+      direction: "EXIT",
+      checkpointId: "THIRD_FLOOR_RECEPTION",
+      reason: "Validación de salida manual",
+    }, "test-manual-exit");
     expect(exitResponse.status).toBe(201);
 
-    const occupancyResponse = await handleAccessMock({
-      request: accessRequest("/access-events/current", "GET", {}, receptionSession),
-      route: { path: "/access-events/current", method: "GET", params: {} },
-      requestId: "test-manual-exit-occupancy",
-    });
-    expect((await occupancyResponse.json()).totalMembers).toBe(0);
+    await expectOccupancyMembers(receptionSession, 0, "test-manual-exit-occupancy");
   });
 });
 

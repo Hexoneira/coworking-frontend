@@ -4,8 +4,43 @@ import { resetInventoryMockState } from "./inventory-store";
 import { resetSpatialMockState } from "./spatial-store";
 import { createIncidentRecord, resetIncidentMockState, saveIncidentRecord } from "./incident-store";
 import { resetGroupMockState } from "./group-store";
-import { createTestRequest as inventoryRequest, loginMockUser as login, resetMockTestAuth } from "./test-utils";
+import { createTestRequest as inventoryRequest, loginMockUser as login, resetMockTestAuth, type MockTestSession } from "./test-utils";
 import type { components } from "@/lib/api/schema";
+
+type Loan = components["schemas"]["Loan"];
+type LoanOutcome = "RETURNED" | "DAMAGED" | "LOST";
+
+const dueInDays = (days: number): string => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+async function postLoan(session: MockTestSession, objectId: string, dueAt: string, idem: string, requestId: string) {
+  return handleInventoryMock({
+    request: inventoryRequest("/loans", "POST", {}, session, { objectId, dueAt }, {}, idem),
+    route: { path: "/loans", method: "POST", params: {} },
+    requestId,
+  });
+}
+
+async function createLoan(session: MockTestSession, objectId: string, idem: string, requestId: string, dueAt: string = dueInDays(5)): Promise<Loan> {
+  const res = await postLoan(session, objectId, dueAt, idem, requestId);
+  expect(res.status).toBe(201);
+  return res.json() as Promise<Loan>;
+}
+
+async function returnLoan(session: MockTestSession, loanId: string, outcome: LoanOutcome, observations: string, idem: string, requestId: string) {
+  return handleInventoryMock({
+    request: inventoryRequest("/loans/{loanId}/return", "POST", { loanId }, session, { outcome, observations }, {}, idem),
+    route: { path: "/loans/{loanId}/return", method: "POST", params: { loanId } },
+    requestId,
+  });
+}
+
+async function cancelLoan(session: MockTestSession, loanId: string, idem: string, requestId: string) {
+  return handleInventoryMock({
+    request: inventoryRequest("/loans/{loanId}/cancel", "POST", { loanId }, session, {}, {}, idem),
+    route: { path: "/loans/{loanId}/cancel", method: "POST", params: { loanId } },
+    requestId,
+  });
+}
 
 beforeEach(() => {
   process.env.MOCK_MEMBER_PASSWORD = "clave-temporal-segura";
@@ -331,13 +366,7 @@ describe("loans", () => {
 
   it("crea préstamo interno cuando el grupo coincide", async () => {
     const member = await login("20232020172", "clave-temporal-segura");
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E001", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_001"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_create_internal_loan",
-    });
-    expect(created.status).toBe(201);
-    const loan = await created.json();
+    const loan = await createLoan(member, "E001", "idem_loan_001", "req_create_internal_loan");
     expect(loan.loanKind).toBe("INTERNAL");
     expect(loan.borrowerId).toBe("U001");
     expect(loan.ownerGroupId).toBe("G-GLUD");
@@ -359,33 +388,14 @@ describe("loans", () => {
     });
     saveIncidentRecord({ ...incident, status: "ACTIVE", sanctionEndsAt: null });
 
-    const response = await handleInventoryMock({
-      request: inventoryRequest(
-        "/loans",
-        "POST",
-        {},
-        member,
-        { objectId: "E001", dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
-        {},
-        "idem_loan_active_sanction",
-      ),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_loan_active_sanction",
-    });
-
+    const response = await postLoan(member, "E001", dueInDays(1), "idem_loan_active_sanction", "req_loan_active_sanction");
     expect(response.status).toBe(403);
     expect((await response.json()).code).toBe("ACTIVE_SANCTION");
   });
 
   it("crea préstamo externo cuando el grupo difiere y el objeto lo permite", async () => {
     const member = await login("20232020172", "clave-temporal-segura");
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E007", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_002"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_create_external_loan",
-    });
-    expect(created.status).toBe(201);
-    const loan = await created.json();
+    const loan = await createLoan(member, "E007", "idem_loan_002", "req_create_external_loan");
     expect(loan.loanKind).toBe("EXTERNAL");
     expect(loan.borrowerGroupId).toBe("G-GLUD");
     expect(loan.ownerGroupId).toBe("G-AZUL");
@@ -393,52 +403,31 @@ describe("loans", () => {
 
   it("niega préstamo externo si el objeto no lo permite", async () => {
     const member = await login("20232020172", "clave-temporal-segura");
-    const forbidden = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E008", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_003"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_external_not_allowed",
-    });
+    const forbidden = await postLoan(member, "E008", dueInDays(5), "idem_loan_003", "req_external_not_allowed");
     expect(forbidden.status).toBe(409);
     expect((await forbidden.json()).code).toBe("EXTERNAL_LOAN_NOT_ALLOWED");
   });
 
   it("aplica límite de 3 préstamos activos", async () => {
     const member = await login("20232020172", "clave-temporal-segura");
-    const dueAt = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const dueAt = dueInDays(5);
+    const firstThree: Array<[string, string, string]> = [
+      ["E001", "idem_loan_l1", "req_loan_1"],
+      ["E002", "idem_loan_l2", "req_loan_2"],
+      ["E003", "idem_loan_l3", "req_loan_3"],
+    ];
+    for (const [objectId, idem, requestId] of firstThree) {
+      await postLoan(member, objectId, dueAt, idem, requestId);
+    }
 
-    await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E001", dueAt }, {}, "idem_loan_l1"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_loan_1",
-    });
-    await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E002", dueAt }, {}, "idem_loan_l2"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_loan_2",
-    });
-    await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E003", dueAt }, {}, "idem_loan_l3"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_loan_3",
-    });
-
-    const fourth = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E007", dueAt }, {}, "idem_loan_l4"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_loan_4",
-    });
+    const fourth = await postLoan(member, "E007", dueAt, "idem_loan_l4", "req_loan_4");
     expect(fourth.status).toBe(409);
     expect((await fourth.json()).code).toBe("LOAN_LIMIT_EXCEEDED");
   });
 
   it("detalle de préstamo accesible para titular y admin propietario", async () => {
     const member = await login("20232020172", "clave-temporal-segura");
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E002", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_detail"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_create_for_detail",
-    });
-    const loan = await created.json();
+    const loan = await createLoan(member, "E002", "idem_loan_detail", "req_create_for_detail");
 
     const detail = await handleInventoryMock({
       request: inventoryRequest("/loans/{loanId}", "GET", { loanId: loan.id }, member),
@@ -451,18 +440,9 @@ describe("loans", () => {
 
   it("devuelve préstamo con outcome RETURNED", async () => {
     const groupAdmin = await login("1000000002", "grupo-admin-2026");
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, groupAdmin, { objectId: "E007", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_return"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_create_for_return",
-    });
-    const loan = await created.json();
+    const loan = await createLoan(groupAdmin, "E007", "idem_loan_return", "req_create_for_return");
 
-    const returned = await handleInventoryMock({
-      request: inventoryRequest("/loans/{loanId}/return", "POST", { loanId: loan.id }, groupAdmin, { outcome: "RETURNED", observations: "Devuelto en buen estado" }, {}, "idem_return_001"),
-      route: { path: "/loans/{loanId}/return", method: "POST", params: { loanId: loan.id } },
-      requestId: "req_return_loan",
-    });
+    const returned = await returnLoan(groupAdmin, loan.id, "RETURNED", "Devuelto en buen estado", "idem_return_001", "req_return_loan");
     expect(returned.status).toBe(200);
     const result = await returned.json();
     expect(result.loan.status).toBe("RETURNED");
@@ -473,18 +453,9 @@ describe("loans", () => {
 
   it("devuelve préstamo con outcome DAMAGED crea incidente", async () => {
     const groupAdmin = await login("1000000001", "temporal-admin-2026");
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, groupAdmin, { objectId: "E001", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_damaged"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_create_for_damaged",
-    });
-    const loan = await created.json();
+    const loan = await createLoan(groupAdmin, "E001", "idem_loan_damaged", "req_create_for_damaged");
 
-    const returned = await handleInventoryMock({
-      request: inventoryRequest("/loans/{loanId}/return", "POST", { loanId: loan.id }, groupAdmin, { outcome: "DAMAGED", observations: "Pantalla rota" }, {}, "idem_return_damaged"),
-      route: { path: "/loans/{loanId}/return", method: "POST", params: { loanId: loan.id } },
-      requestId: "req_return_damaged",
-    });
+    const returned = await returnLoan(groupAdmin, loan.id, "DAMAGED", "Pantalla rota", "idem_return_damaged", "req_return_damaged");
     expect(returned.status).toBe(200);
     const result = await returned.json();
     expect(result.loan.status).toBe("DAMAGED");
@@ -494,18 +465,9 @@ describe("loans", () => {
 
   it("devuelve préstamo con outcome LOST crea incidente", async () => {
     const groupAdmin = await login("1000000001", "temporal-admin-2026");
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, groupAdmin, { objectId: "E002", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_lost"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_create_for_lost",
-    });
-    const loan = await created.json();
+    const loan = await createLoan(groupAdmin, "E002", "idem_loan_lost", "req_create_for_lost");
 
-    const returned = await handleInventoryMock({
-      request: inventoryRequest("/loans/{loanId}/return", "POST", { loanId: loan.id }, groupAdmin, { outcome: "LOST", observations: "No se encuentra el equipo" }, {}, "idem_return_lost"),
-      route: { path: "/loans/{loanId}/return", method: "POST", params: { loanId: loan.id } },
-      requestId: "req_return_lost",
-    });
+    const returned = await returnLoan(groupAdmin, loan.id, "LOST", "No se encuentra el equipo", "idem_return_lost", "req_return_lost");
     expect(returned.status).toBe(200);
     const result = await returned.json();
     expect(result.loan.status).toBe("LOST");
@@ -515,18 +477,9 @@ describe("loans", () => {
 
   it("anula préstamo solo admin global antes de entrega", async () => {
     const admin = await login("1000000001", "temporal-admin-2026");
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, admin, { objectId: "E001", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_cancel"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_create_for_cancel",
-    });
-    const loan = await created.json();
+    const loan = await createLoan(admin, "E001", "idem_loan_cancel", "req_create_for_cancel");
 
-    const cancelled = await handleInventoryMock({
-      request: inventoryRequest("/loans/{loanId}/cancel", "POST", { loanId: loan.id }, admin, {}, {}, "idem_cancel_001"),
-      route: { path: "/loans/{loanId}/cancel", method: "POST", params: { loanId: loan.id } },
-      requestId: "req_cancel_loan",
-    });
+    const cancelled = await cancelLoan(admin, loan.id, "idem_cancel_001", "req_cancel_loan");
     expect(cancelled.status).toBe(200);
     const result = await cancelled.json();
     expect(result.status).toBe("CANCELLED");
@@ -534,38 +487,22 @@ describe("loans", () => {
   });
 
   it("niega anular préstamo a admin de grupo", async () => {
+    const member = await login("20232020172", "clave-temporal-segura");
     const groupAdmin = await login("1000000002", "grupo-admin-2026");
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, groupAdmin, { objectId: "E006", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_cancel_forbidden"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_create_for_cancel_forbidden",
-    });
-    const loan = await created.json();
+    const loan = await createLoan(member, "E001", "idem_loan_cancel_forbidden", "req_create_for_cancel_forbidden");
 
-    const forbidden = await handleInventoryMock({
-      request: inventoryRequest("/loans/{loanId}/cancel", "POST", { loanId: loan.id }, groupAdmin, {}, {}, "idem_cancel_forbidden"),
-      route: { path: "/loans/{loanId}/cancel", method: "POST", params: { loanId: loan.id } },
-      requestId: "req_cancel_forbidden",
-    });
+    const forbidden = await cancelLoan(groupAdmin, loan.id, "idem_cancel_forbidden", "req_cancel_forbidden");
     expect(forbidden.status).toBe(403);
   });
 
   it("replay idempotente en creación de préstamo", async () => {
     const member = await login("20232020172", "clave-temporal-segura");
     const key = "idem_loan_replay_001";
-    const dueAt = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
-    const first = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E001", dueAt }, {}, key),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_loan_first",
-    });
+    const dueAt = dueInDays(5);
+    const first = await postLoan(member, "E001", dueAt, key, "req_loan_first");
     expect(first.status).toBe(201);
     const firstBody = await first.json();
-    const replay = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, member, { objectId: "E001", dueAt }, {}, key),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_loan_replay",
-    });
+    const replay = await postLoan(member, "E001", dueAt, key, "req_loan_replay");
     expect(replay.status).toBe(201);
     expect(replay.headers.get("Idempotent-Replay")).toBe("true");
     expect((await replay.json()).id).toBe(firstBody.id);
@@ -574,26 +511,13 @@ describe("loans", () => {
   it("replay idempotente en devolución", async () => {
     const admin = await login("1000000001", "temporal-admin-2026");
     const key = "idem_return_replay_001";
-    const created = await handleInventoryMock({
-      request: inventoryRequest("/loans", "POST", {}, admin, { objectId: "E003", dueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString() }, {}, "idem_loan_for_return_replay"),
-      route: { path: "/loans", method: "POST", params: {} },
-      requestId: "req_loan_for_replay",
-    });
-    const loan = await created.json();
+    const loan = await createLoan(admin, "E003", "idem_loan_for_return_replay", "req_loan_for_replay");
 
-    const firstReturn = await handleInventoryMock({
-      request: inventoryRequest("/loans/{loanId}/return", "POST", { loanId: loan.id }, admin, { outcome: "RETURNED", observations: "Ok" }, {}, key),
-      route: { path: "/loans/{loanId}/return", method: "POST", params: { loanId: loan.id } },
-      requestId: "req_first_return",
-    });
+    const firstReturn = await returnLoan(admin, loan.id, "RETURNED", "Ok", key, "req_first_return");
     expect(firstReturn.status).toBe(200);
     const firstBody = await firstReturn.json();
 
-    const replayReturn = await handleInventoryMock({
-      request: inventoryRequest("/loans/{loanId}/return", "POST", { loanId: loan.id }, admin, { outcome: "RETURNED", observations: "Ok" }, {}, key),
-      route: { path: "/loans/{loanId}/return", method: "POST", params: { loanId: loan.id } },
-      requestId: "req_replay_return",
-    });
+    const replayReturn = await returnLoan(admin, loan.id, "RETURNED", "Ok", key, "req_replay_return");
     expect(replayReturn.status).toBe(200);
     expect(replayReturn.headers.get("Idempotent-Replay")).toBe("true");
     expect((await replayReturn.json()).loan.id).toBe(firstBody.loan.id);
