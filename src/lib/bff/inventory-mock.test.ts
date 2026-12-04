@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { handleInventoryMock } from "./inventory-mock";
 import { resetInventoryMockState } from "./inventory-store";
 import { resetSpatialMockState } from "./spatial-store";
-import { resetIncidentMockState } from "./incident-store";
+import { createIncidentRecord, resetIncidentMockState, saveIncidentRecord } from "./incident-store";
 import { resetGroupMockState } from "./group-store";
 import { createTestRequest as inventoryRequest, loginMockUser as login, resetMockTestAuth } from "./test-utils";
 import type { components } from "@/lib/api/schema";
@@ -342,6 +342,39 @@ describe("loans", () => {
     expect(loan.borrowerId).toBe("U001");
     expect(loan.ownerGroupId).toBe("G-GLUD");
     expect(loan.status).toBe("ACTIVE");
+  });
+
+  it("bloquea un préstamo cuando el prestatario tiene una sanción activa", async () => {
+    const member = await login("20232020172", "clave-temporal-segura");
+    const incident = createIncidentRecord({
+      type: "CONDUCT",
+      description: "Sanción de prueba",
+      occurredAt: new Date().toISOString(),
+      responsibleUserId: "U001",
+      responsibilityBasis: "DIRECT",
+      relatedLoanId: null,
+      relatedInvitationId: null,
+      objectId: null,
+      spaceId: null,
+    });
+    saveIncidentRecord({ ...incident, status: "ACTIVE", sanctionEndsAt: null });
+
+    const response = await handleInventoryMock({
+      request: inventoryRequest(
+        "/loans",
+        "POST",
+        {},
+        member,
+        { objectId: "E001", dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
+        {},
+        "idem_loan_active_sanction",
+      ),
+      route: { path: "/loans", method: "POST", params: {} },
+      requestId: "req_loan_active_sanction",
+    });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("ACTIVE_SANCTION");
   });
 
   it("crea préstamo externo cuando el grupo difiere y el objeto lo permite", async () => {
