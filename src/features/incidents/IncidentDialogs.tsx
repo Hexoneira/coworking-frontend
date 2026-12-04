@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { MorphingDialog } from "@/features/workspace/morphing-dialog";
 import { formatIncidentDateTime } from "./date-format";
 import type { Incident, IncidentType } from "./api";
+import type { User } from "@/lib/bff/group-store";
 
 interface CreateIncidentDialogProps {
   open: boolean;
@@ -14,17 +15,27 @@ interface CreateIncidentDialogProps {
     type: IncidentType;
     description: string;
     occurredAt: string;
-    relatedLoanId?: string;
-    objectId?: string;
-    spaceId?: string;
+    responsibleUserId: string;
   }) => Promise<void>;
   isSubmitting: boolean;
+  users: User[];
+  isLoadingUsers: boolean;
+  usersError: string | null;
 }
 
-export function CreateIncidentDialog({ open, onClose, onSubmit, isSubmitting }: CreateIncidentDialogProps) {
+export function CreateIncidentDialog({
+  open,
+  onClose,
+  onSubmit,
+  isSubmitting,
+  users,
+  isLoadingUsers,
+  usersError,
+}: CreateIncidentDialogProps) {
   const [type, setType] = useState<IncidentType>("CONDUCT");
   const [description, setDescription] = useState("");
   const [occurredAt, setOccurredAt] = useState(new Date().toISOString().slice(0, 16));
+  const [responsibleUserId, setResponsibleUserId] = useState("");
   const [error, setError] = useState("");
 
   const incidentTypes: { value: IncidentType; label: string }[] = [
@@ -43,12 +54,17 @@ export function CreateIncidentDialog({ open, onClose, onSubmit, isSubmitting }: 
       setError("La descripción es obligatoria");
       return;
     }
+    if (!responsibleUserId) {
+      setError("Selecciona a la persona responsable");
+      return;
+    }
 
     try {
       await onSubmit({
         type,
         description: description.trim(),
         occurredAt: new Date(occurredAt).toISOString(),
+        responsibleUserId,
       });
       onClose();
     } catch (err) {
@@ -60,11 +76,12 @@ export function CreateIncidentDialog({ open, onClose, onSubmit, isSubmitting }: 
     <MorphingDialog open={open} onOpenChange={onClose} title="Registrar hecho" description="Crea un nuevo incidente en estado de revisión.">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-cud-text mb-1">Tipo de hecho</label>
+          <label htmlFor="incident-type" className="block text-sm font-medium text-cud-text mb-1">Tipo de hecho</label>
           <select
+            id="incident-type"
             value={type}
             onChange={(e) => setType(e.target.value as IncidentType)}
-            className="mt-1 w-full rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-sm text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
+            className="mt-1 min-h-11 w-full rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-sm text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
             required
           >
             {incidentTypes.map((t) => (
@@ -85,13 +102,37 @@ export function CreateIncidentDialog({ open, onClose, onSubmit, isSubmitting }: 
           rows={3}
         />
 
+        {isLoadingUsers ? (
+          <p className="text-sm text-cud-text-muted" role="status">Cargando personas activas…</p>
+        ) : usersError ? (
+          <p className="text-sm text-cud-danger" role="alert">{usersError}</p>
+        ) : users.length > 0 ? (
+          <Input
+            label="Persona responsable"
+            as="select"
+            value={responsibleUserId}
+            onChange={(event) => setResponsibleUserId(event.target.value)}
+            required
+          >
+            <option value="" disabled>Selecciona una persona</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.firstName} {user.lastName} · {user.documentNumber}
+              </option>
+            ))}
+          </Input>
+        ) : (
+          <p className="text-sm text-cud-text-muted" role="status">No hay personas activas disponibles para asignar.</p>
+        )}
+
         <div>
-          <label className="block text-sm font-medium text-cud-text mb-1">Fecha y hora</label>
+          <label htmlFor="incident-occurred-at" className="block text-sm font-medium text-cud-text mb-1">Fecha y hora</label>
           <input
+            id="incident-occurred-at"
             type="datetime-local"
             value={occurredAt}
             onChange={(e) => setOccurredAt(e.target.value)}
-            className="mt-1 w-full rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-sm text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
+            className="mt-1 min-h-11 w-full rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-sm text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
             required
           />
         </div>
@@ -106,7 +147,7 @@ export function CreateIncidentDialog({ open, onClose, onSubmit, isSubmitting }: 
           <Button variant="secondary" className="w-full sm:w-auto" type="button" onClick={onClose} disabled={isSubmitting}>
             Cancelar
           </Button>
-          <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting}>
+          <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting || isLoadingUsers || Boolean(usersError) || users.length === 0}>
             {isSubmitting ? "Creando…" : "Crear incidente"}
           </Button>
         </div>
@@ -268,12 +309,12 @@ export function ActivateIncidentDialog({ open, onClose, onSubmit, isSubmitting }
     <MorphingDialog open={open} onOpenChange={onClose} title="Activar amonestación" description="Define la vigencia y registra las notas de la activación.">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="flex items-center gap-2">
+          <label className="flex min-h-11 items-center gap-2">
             <input
               type="checkbox"
               checked={indefinite}
               onChange={(e) => setIndefinite(e.target.checked)}
-              className="rounded border-cud-border text-cud-brand focus:ring-cud-brand"
+              className="size-5 shrink-0 rounded border-cud-border text-cud-brand focus:ring-cud-brand"
             />
             <span className="text-sm text-cud-text">Sanción indefinida (sin fecha de fin)</span>
           </label>
@@ -281,13 +322,14 @@ export function ActivateIncidentDialog({ open, onClose, onSubmit, isSubmitting }
 
         {!indefinite && (
           <div>
-            <label className="block text-sm font-medium text-cud-text mb-1">Fecha de fin de la sanción</label>
+            <label htmlFor="sanction-ends-at" className="block text-sm font-medium text-cud-text mb-1">Fecha de fin de la sanción</label>
             <input
+              id="sanction-ends-at"
               type="datetime-local"
               value={sanctionEndsAt}
               onChange={(e) => setSanctionEndsAt(e.target.value)}
               min={new Date().toISOString().slice(0, 16)}
-              className="mt-1 w-full rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-sm text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
+              className="mt-1 min-h-11 w-full rounded-md border border-cud-border bg-cud-surface px-3 py-2 text-sm text-cud-text focus:border-cud-brand focus:outline-none focus:ring-1 focus:ring-cud-brand"
               required
             />
             <p className="mt-1 text-xs text-cud-text-muted">La sanción bloqueará reservas, préstamos e invitaciones hasta esta fecha.</p>

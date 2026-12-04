@@ -1,8 +1,40 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { handleAccessMock } from "./access-mock";
 import { resetAccessMockState, listInvitationRecords, listAccessEventRecords } from "./access-store";
+import { createIncidentRecord, resetIncidentMockState, saveIncidentRecord } from "./incident-store";
 import { resetGroupMockState } from "./group-store";
-import { createTestRequest as accessRequest, loginMockUser as login, resetMockTestAuth } from "./test-utils";
+import { createTestRequest as accessRequest, loginMockUser as login, resetMockTestAuth, type MockTestSession } from "./test-utils";
+
+type Direction = "ENTRY" | "EXIT";
+
+async function postAccess(session: MockTestSession, path: "/access-events/scan" | "/access-events/manual" | "/users/me/access-credential", body: unknown, requestId: string) {
+  return handleAccessMock({
+    request: accessRequest(path, "POST", {}, session, body),
+    route: { path, method: "POST", params: {} },
+    requestId,
+  });
+}
+
+async function issueCredential(session: MockTestSession, requestId: string) {
+  const res = await postAccess(session, "/users/me/access-credential", undefined, requestId);
+  expect(res.status).toBe(200);
+  return res.json();
+}
+
+async function scanAccess(session: MockTestSession, qrToken: string, direction: Direction, requestId: string) {
+  const res = await postAccess(session, "/access-events/scan", { qrToken, direction, checkpointId: "THIRD_FLOOR_RECEPTION" }, requestId);
+  expect(res.status).toBe(201);
+  return res;
+}
+
+async function expectOccupancyMembers(session: MockTestSession, total: number, requestId: string) {
+  const res = await handleAccessMock({
+    request: accessRequest("/access-events/current", "GET", {}, session),
+    route: { path: "/access-events/current", method: "GET", params: {} },
+    requestId,
+  });
+  expect((await res.json()).totalMembers).toBe(total);
+}
 
 beforeEach(() => {
   process.env.MOCK_MEMBER_PASSWORD = "clave-temporal-segura";
@@ -13,6 +45,7 @@ beforeEach(() => {
 afterEach(() => {
   resetMockTestAuth();
   resetAccessMockState();
+  resetIncidentMockState();
   resetGroupMockState();
   delete process.env.MOCK_MEMBER_PASSWORD;
   delete process.env.MOCK_ADMIN_PASSWORD;
@@ -106,6 +139,48 @@ describe("handleAccessMock - Invitations Owner permissions", () => {
     const data = await res.json();
     expect(data.code).toBe("ACTIVE_GUEST_LIMIT");
   });
+
+  it("bloquea invitaciones cuando el anfitrión tiene una sanción activa", async () => {
+    const session = await login("20232020172", "clave-temporal-segura");
+    const incident = createIncidentRecord({
+      type: "CONDUCT",
+      description: "Sanción de prueba",
+      occurredAt: new Date().toISOString(),
+      responsibleUserId: "U001",
+      responsibilityBasis: "DIRECT",
+      relatedLoanId: null,
+      relatedInvitationId: null,
+      objectId: null,
+      spaceId: null,
+    });
+    saveIncidentRecord({ ...incident, status: "ACTIVE", sanctionEndsAt: null });
+
+    const response = await handleAccessMock({
+      request: accessRequest(
+        "/invitations",
+        "POST",
+        {},
+        session,
+        {
+          guest: {
+            documentNumber: "7777777777",
+            firstName: "Persona",
+            lastName: "Invitada",
+            email: "invitada@example.com",
+            phone: "3002222222",
+          },
+          spaceId: "ESP01",
+          purpose: "Visita de prueba",
+          validForMinutes: 60,
+        },
+      ),
+      route: { path: "/invitations", method: "POST", params: {} },
+      requestId: "test-active-sanction-invitation",
+    });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("ACTIVE_SANCTION");
+  });
 });
 
 describe("handleAccessMock - QR Credentials Member", () => {
@@ -161,6 +236,37 @@ describe("handleAccessMock - Access Events Scan", () => {
     expect(data.direction).toBe("ENTRY");
     expect(data.entryAt).toBeDefined();
     expect(data.exitAt).toBeNull();
+  });
+
+  it("permite emitir un nuevo QR para salir y actualiza la ocupación", async () => {
+    const memberSession = await login("20232020172", "clave-temporal-segura");
+    const receptionSession = await login("1000000001", "temporal-admin-2026");
+    const firstCredential = await issueCredential(memberSession, "test-entry-credential");
+    await scanAccess(receptionSession, firstCredential.qrToken, "ENTRY", "test-member-entry");
+
+    const exitCredential = await issueCredential(memberSession, "test-exit-credential");
+    await scanAccess(receptionSession, exitCredential.qrToken, "EXIT", "test-member-exit");
+
+    await expectOccupancyMembers(receptionSession, 0, "test-occupancy-after-exit");
+    expect(listAccessEventRecords().find((event) => event.direction === "ENTRY")?.exitAt).not.toBeNull();
+  });
+
+  it("actualiza la ocupación al registrar una salida manual", async () => {
+    const memberSession = await login("20232020172", "clave-temporal-segura");
+    const receptionSession = await login("1000000001", "temporal-admin-2026");
+    const credential = await issueCredential(memberSession, "test-manual-exit-credential");
+    await scanAccess(receptionSession, credential.qrToken, "ENTRY", "test-manual-exit-entry");
+
+    const exitResponse = await postAccess(receptionSession, "/access-events/manual", {
+      subjectType: "MEMBER",
+      memberId: "U001",
+      direction: "EXIT",
+      checkpointId: "THIRD_FLOOR_RECEPTION",
+      reason: "Validación de salida manual",
+    }, "test-manual-exit");
+    expect(exitResponse.status).toBe(201);
+
+    await expectOccupancyMembers(receptionSession, 0, "test-manual-exit-occupancy");
   });
 });
 

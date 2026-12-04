@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/api/client";
-import { fetchGroupAdministrators } from "./use-group-memberships";
+import { countCurrentGroupAdministrators, fetchGroupAdministrators } from "./use-group-memberships";
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn().mockResolvedValue([]) },
@@ -21,5 +21,15 @@ describe("fetchGroupAdministrators", () => {
         query: { at: "2026-11-24T10:30" },
       },
     );
+  });
+});
+
+describe("countCurrentGroupAdministrators", () => {
+  it("counts only active group administrators, independently of historical queries", () => {
+    expect(countCurrentGroupAdministrators([
+      { groupRole: "GROUP_ADMIN", status: "ACTIVE" },
+      { groupRole: "GROUP_ADMIN", status: "SUSPENDED" },
+      { groupRole: "MEMBER", status: "ACTIVE" },
+    ])).toBe(1);
   });
 });

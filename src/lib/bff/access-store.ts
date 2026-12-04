@@ -331,6 +331,11 @@ function findOpenAccessEvent(subjectType: SubjectType, subjectId: string): Acces
   );
 }
 
+function closeOpenAccessEvent(subjectType: SubjectType, subjectId: string, exitAt: string): void {
+  const existing = findOpenAccessEvent(subjectType, subjectId);
+  if (existing) accessEvents.set(existing.accessId, { ...existing, exitAt });
+}
+
 function validateAndConsumeQRToken(token: string, direction: AccessDirection): QRCredentialRecord | null {
   const record = qrCredentials.get(hashToken(token));
   if (!record) return null;
@@ -430,6 +435,9 @@ export function scanAccess(params: {
     host,
   };
 
+  if (params.direction === "EXIT") {
+    closeOpenAccessEvent(record.subjectType, record.subjectId, occurredAt);
+  }
   accessEvents.set(accessId, accessEvent);
   return clone(accessEvent);
 }
@@ -517,6 +525,9 @@ export function manualAccess(params: {
     host,
   };
 
+  if (params.direction === "EXIT") {
+    closeOpenAccessEvent(params.subjectType, subjectId, occurredAt);
+  }
   accessEvents.set(accessId, accessEvent);
   return clone(accessEvent);
 }

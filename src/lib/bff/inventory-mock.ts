@@ -17,7 +17,7 @@ import {
   cancelLoanRecord,
 } from "./inventory-store";
 import { getSpaceRecord, listSpaceRecords, saveSpaceRecord } from "./spatial-store";
-import { createIncidentRecord } from "./incident-store";
+import { createIncidentRecord, hasActiveSanction } from "./incident-store";
 import { runMockIdempotent } from "./mock-idempotency";
 import {
   canManageGroup,
@@ -341,6 +341,9 @@ export async function handleInventoryMock(params: {
       const dueAt = body.dueAt as string;
 
       if (!objectId || !dueAt) return problem(422, "VALIDATION_ERROR", "objectId y dueAt son obligatorios", instance, requestId);
+      if (hasActiveSanction(actor.user.id)) {
+        return problem(403, "ACTIVE_SANCTION", "Una sanción activa impide solicitar préstamos", instance, requestId);
+      }
 
       const object = getObjectRecord(objectId);
       if (!object) return problem(404, "NOT_FOUND", "Objeto no encontrado", instance, requestId);
