@@ -53,6 +53,12 @@ export function toAuthErrorView(error: unknown): AuthErrorView {
           title: "Servicio no disponible",
           description: "No pudimos contactar el servicio. Intenta más tarde.",
         };
+      case "DATABASE_UNAVAILABLE":
+        return {
+          ...base,
+          title: "Base de datos no disponible",
+          description: "La base de datos no responde en este momento. Tus datos están a salvo; intenta de nuevo en unos minutos.",
+        };
       case "VALIDATION_ERROR":
         return {
           ...base,

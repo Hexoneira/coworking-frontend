@@ -1,10 +1,10 @@
-export type AllowedMethod = "GET" | "POST" | "PATCH";
+export type AllowedMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
 const METHODS_BY_PATH = {
   "/auth/login": ["POST"], "/auth/session": ["GET"], "/auth/logout": ["POST"], "/auth/logout-all": ["POST"],
   "/auth/change-password": ["POST"], "/users/me": ["GET", "PATCH"], "/users/me/loans": ["GET"], "/users/me/reservations": ["GET"],
   "/users/me/invitations": ["GET"], "/users/me/incidents": ["GET"], "/users/me/access-credential": ["POST"], "/users/me/access-events": ["GET"],
-  "/users": ["GET", "POST"], "/users/{userId}": ["GET", "PATCH"], "/users/{userId}/deactivate": ["POST"], "/users/{userId}/reactivate": ["POST"],
+  "/users": ["GET", "POST"], "/users/{userId}": ["GET", "PATCH", "DELETE"], "/users/{userId}/details": ["GET"], "/users/{userId}/deactivate": ["POST"], "/users/{userId}/reactivate": ["POST"],
   "/users/{userId}/password-reset": ["POST"], "/groups": ["GET", "POST"], "/groups/{groupId}": ["GET", "PATCH"], "/groups/{groupId}/administrators": ["GET"],
   "/groups/{groupId}/memberships": ["GET", "POST"], "/groups/{groupId}/memberships/{userId}": ["GET", "PATCH"],
   "/groups/{groupId}/memberships/{userId}/history": ["GET"], "/groups/{groupId}/objects": ["POST"], "/groups/{groupId}/reports/external-loans": ["GET"],
@@ -17,7 +17,10 @@ const METHODS_BY_PATH = {
   "/guest-pass": ["GET"], "/guest-pass/access-credential": ["POST"], "/access-events/scan": ["POST"], "/access-events/manual": ["POST"],
   "/access-events/current": ["GET"], "/access-events": ["GET"], "/incidents": ["GET", "POST"], "/incidents/{incidentId}": ["GET"],
   "/incidents/{incidentId}/activate": ["POST"], "/incidents/{incidentId}/settle": ["POST"], "/incidents/{incidentId}/annul": ["POST"],
-  "/reports/guest-entries": ["GET"], "/reports/reservation-conflicts": ["GET"], "/reports/presence": ["GET"], "/health/live": ["GET"], "/health/ready": ["GET"],
+  "/reports/guest-entries": ["GET"], "/reports/reservation-conflicts": ["GET"], "/reports/presence": ["GET"],
+  "/reports/group-utilization": ["GET"], "/views/active-visits": ["GET"], "/views/active-incidents": ["GET"],
+  "/alerts/groups-without-members": ["GET"], "/alerts/users-without-group": ["GET"], "/alerts/inactive-users": ["GET"],
+  "/db/set-role": ["POST"], "/test/transction-fail/{table}/{id}": ["POST"], "/health/live": ["GET"], "/health/ready": ["GET"],
 } as const satisfies Record<string, readonly AllowedMethod[]>;
 
 export type AllowedAuthPath = keyof typeof METHODS_BY_PATH;
@@ -32,6 +35,8 @@ export interface RouteParams {
   loanId?: string;
   invitationId?: string;
   incidentId?: string;
+  table?: string;
+  id?: string;
 }
 
 export type RouteMatchSuccess = {

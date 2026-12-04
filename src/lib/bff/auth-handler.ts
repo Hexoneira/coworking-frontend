@@ -159,6 +159,10 @@ export async function handleAuthBffRequest(
       return handleIncidentMock({ request, route, requestId });
     }
 
+    const { handleBdMock } = await import("./bd-mock");
+    const bdResponse = handleBdMock({ request, route, requestId });
+    if (bdResponse) return bdResponse;
+
     if (routeMatch.path.startsWith("/reports/") || routeMatch.path === "/groups/{groupId}/reports/external-loans") {
       const { handleReportMock } = await import("./report-mock");
       return handleReportMock({ request, route, requestId });

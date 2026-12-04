@@ -14,8 +14,19 @@ import { useGroupDirectory } from "./use-group-directory";
 import { useWorkspaceSession } from "./workspace-session-provider";
 import { toAuthErrorView, type AuthErrorView } from "@/features/auth/errors";
 import { apiClient } from "@/lib/api/client";
+import { deleteUser, getUserDetails, type BdUserDetails } from "@/lib/api/bd-requirements";
 import type { User } from "@/lib/bff/group-store";
 import { getWorkspaceEnumLabel } from "./enum-label";
+import { SqlBlock } from "./sql-block";
+
+const USER_DETAIL_SQL = `-- GET /users/{userId}/details - join de 4 tablas con LEFT JOIN
+SELECT u.*, g.nombre AS grupo, h.fecha_ingreso, h.fecha_fin, h.estado,
+       (SELECT COUNT(*) FROM "AccesoMiembro"  a WHERE a.codigo_usuario = u.codigo) AS accesos,
+       (SELECT COUNT(*) FROM "Prestamo"       p WHERE p.id_usuario_solicitante = u.codigo) AS prestamos
+FROM "Usuario" u
+LEFT JOIN "GrupoTrabajo"       g ON g.id_grupo = u.grupo_trabajo_id_grupo
+LEFT JOIN "HistoricoMembresia" h ON h.codigo_usuario = u.codigo
+-- LEFT JOIN: el usuario sin grupo/membresía/accesos aparece con NULL/0, no desaparece`;
 
 interface UserForm {
   documentNumber: string;
@@ -44,7 +55,8 @@ export function AdminUsersPage() {
   const [query, setQuery] = useState("");
   const [editorMode, setEditorMode] = useState<"create" | "edit" | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [confirmAction, setConfirmAction] = useState<"deactivate" | "reactivate" | "reset" | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"deactivate" | "reactivate" | "reset" | "delete" | null>(null);
+  const [detailUser, setDetailUser] = useState<{ user: User; details: BdUserDetails | null; isLoading: boolean; error: AuthErrorView | null } | null>(null);
   const [form, setForm] = useState<UserForm>(EMPTY_FORM);
   const [formError, setFormError] = useState<AuthErrorView | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -94,9 +106,19 @@ export function AdminUsersPage() {
     setEditorMode("edit");
   }
 
-  function openConfirmation(action: "deactivate" | "reactivate" | "reset", user: User): void {
+  function openConfirmation(action: "deactivate" | "reactivate" | "reset" | "delete", user: User): void {
     setSelectedUser(user);
     setConfirmAction(action);
+  }
+
+  async function openDetails(user: User): Promise<void> {
+    setDetailUser({ user, details: null, isLoading: true, error: null });
+    try {
+      const details = await getUserDetails(user.id);
+      setDetailUser({ user, details, isLoading: false, error: null });
+    } catch (caught) {
+      setDetailUser({ user, details: null, isLoading: false, error: toAuthErrorView(caught) });
+    }
   }
 
   async function submitUser(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -140,10 +162,13 @@ export function AdminUsersPage() {
         await apiClient.post("/users/{userId}/deactivate", { params: { userId: selectedUser.id } });
       } else if (confirmAction === "reactivate") {
         await apiClient.post("/users/{userId}/reactivate", { params: { userId: selectedUser.id } });
+      } else if (confirmAction === "delete") {
+        await deleteUser(selectedUser.id);
+        toast.success("Usuario eliminado", { description: "DELETE ejecutado: 1 fila afectada." });
       } else {
         await apiClient.post("/users/{userId}/password-reset", { params: { userId: selectedUser.id } });
       }
-      toast.success(confirmAction === "deactivate" ? "Usuario desactivado" : confirmAction === "reactivate" ? "Usuario reactivado" : "Contraseña restablecida");
+      toast.success(confirmAction === "deactivate" ? "Usuario desactivado" : confirmAction === "reactivate" ? "Usuario reactivado" : confirmAction === "delete" ? "Usuario eliminado" : "Contraseña restablecida");
       setConfirmAction(null);
       setSelectedUser(null);
       reload();
@@ -194,8 +219,10 @@ export function AdminUsersPage() {
                   <td className="px-2 py-4"><StatusBadge tone={user.active ? "success" : "danger"} label={user.active ? "Activa" : "Inactiva"} /></td>
                   <td className="px-2 py-4"><div className="flex flex-wrap justify-end gap-2">
                     <Button size="sm" variant="secondary" onClick={() => openEdit(user)}>Editar</Button>
+                    <Button size="sm" variant="secondary" onClick={() => void openDetails(user)}>Detalle</Button>
                     <Button size="sm" variant="ghost" onClick={() => openConfirmation(user.active ? "deactivate" : "reactivate", user)}>{user.active ? "Desactivar" : "Reactivar"}</Button>
                     <Button size="sm" variant="ghost" onClick={() => openConfirmation("reset", user)}>Restablecer clave</Button>
+                    <Button size="sm" variant="ghost" onClick={() => openConfirmation("delete", user)}>Eliminar</Button>
                   </div></td>
                 </tr>
               ))}</tbody>
@@ -228,11 +255,44 @@ export function AdminUsersPage() {
       <MorphingDialog
         open={confirmAction !== null}
         onOpenChange={(open) => { if (!open) setConfirmAction(null); }}
-        title={confirmAction === "deactivate" ? "Desactivar cuenta" : confirmAction === "reactivate" ? "Reactivar cuenta" : "Restablecer contraseña"}
-        description={confirmAction === "reset" ? "Se generará una contraseña temporal, se cerrarán las sesiones y se exigirá cambio en el próximo acceso." : "Confirma el cambio de estado de esta cuenta."}
+        title={confirmAction === "deactivate" ? "Desactivar cuenta" : confirmAction === "reactivate" ? "Reactivar cuenta" : confirmAction === "delete" ? "Eliminar usuario (DELETE)" : "Restablecer contraseña"}
+        description={confirmAction === "delete" ? "Ejecuta DELETE FROM \"Usuario\" ... La base responde cuántas filas se afectaron; si viola una FK, el error se traduce a un mensaje de negocio." : confirmAction === "reset" ? "Se generará una contraseña temporal, se cerrarán las sesiones y se exigirá cambio en el próximo acceso." : "Confirma el cambio de estado de esta cuenta."}
       >
         <p className="text-sm text-cud-text">{selectedUser ? `${selectedUser.firstName} ${selectedUser.lastName} · ${selectedUser.documentNumber}` : ""}</p>
-        <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><Button variant="secondary" onClick={() => setConfirmAction(null)}>Volver</Button><Button disabled={isSubmitting} onClick={() => void confirmUserAction()}>{isSubmitting ? "Procesando..." : "Confirmar"}</Button></div>
+        <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><Button variant="secondary" onClick={() => setConfirmAction(null)}>Volver</Button><Button variant={confirmAction === "delete" ? "accent" : "primary"} disabled={isSubmitting} onClick={() => void confirmUserAction()}>{isSubmitting ? "Procesando..." : "Confirmar"}</Button></div>
+      </MorphingDialog>
+
+      <MorphingDialog
+        open={detailUser !== null}
+        onOpenChange={(open) => { if (!open) setDetailUser(null); }}
+        title={detailUser ? `Detalle de ${detailUser.user.firstName} ${detailUser.user.lastName}` : "Detalle de usuario"}
+        description="Requisito 4: join de 3+ tablas con LEFT JOIN - los ceros y NULL se muestran, no se ocultan."
+      >
+        {detailUser?.isLoading ? <LoadingState title="Consultando detalle" /> : null}
+        {detailUser?.error ? <ServerErrorAlert error={detailUser.error} /> : null}
+        {detailUser?.details ? (
+          <div className="space-y-4">
+            <SqlBlock title="Consulta de detalle (joins + LEFT JOIN)" sql={USER_DETAIL_SQL} note="requisito 4" />
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-xs text-cud-text-muted">Documento</dt><dd className="font-mono text-xs">{detailUser.details.user.documentNumber}</dd></div>
+              <div><dt className="text-xs text-cud-text-muted">Correo</dt><dd className="text-xs">{detailUser.details.user.email}</dd></div>
+              <div><dt className="text-xs text-cud-text-muted">Grupo primario</dt><dd className="font-mono text-xs">{detailUser.details.user.primaryGroupId || "NULL (sin grupo)"}</dd></div>
+              <div><dt className="text-xs text-cud-text-muted">Membresías (histórico)</dt><dd className="font-mono text-xs">{detailUser.details.memberships.length}</dd></div>
+              <div><dt className="text-xs text-cud-text-muted">Accesos (LEFT JOIN)</dt><dd className="font-mono text-xs">{detailUser.details.accesses.length}</dd></div>
+              <div><dt className="text-xs text-cud-text-muted">Préstamos (LEFT JOIN)</dt><dd className="font-mono text-xs">{detailUser.details.loans.length}</dd></div>
+            </dl>
+            {detailUser.details.memberships.length === 0 ? (
+              <p className="text-xs text-cud-text-muted">Sin membresías: el LEFT JOIN muestra 0/NULL en lugar de ocultar la fila.</p>
+            ) : null}
+            <ul className="space-y-1">
+              {detailUser.details.memberships.map((m, index) => (
+                <li key={index} className="rounded border border-cud-border px-2 py-1 font-mono text-[10px] text-cud-text-muted">
+                  {JSON.stringify(m)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </MorphingDialog>
     </div>
   );
