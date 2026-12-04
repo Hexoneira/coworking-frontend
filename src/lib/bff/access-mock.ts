@@ -10,7 +10,6 @@ import {
   getInvitationByHostId,
   getInvitationDetail,
   getMyAccessEvents,
-  listAccessEventRecords,
   listAccessEvents,
   listInvitationRecords,
   manualAccess,
@@ -18,6 +17,7 @@ import {
   rotateInvitationPass,
   scanAccess,
 } from "./access-store";
+import { hasActiveSanction } from "./incident-store";
 import {
   handleMockError,
   isGlobalAdmin,
@@ -171,6 +171,9 @@ export async function handleAccessMock(params: {
       if (!spaceId || !purpose || !Number.isInteger(validForMinutes) || validForMinutes < 15 || validForMinutes > 120) {
         return problem(422, "VALIDATION_ERROR", "Parámetros inválidos", instance, requestId);
       }
+      if (hasActiveSanction(actor.user.id)) {
+        return problem(403, "ACTIVE_SANCTION", "Una sanción activa impide crear invitaciones", instance, requestId);
+      }
 
       const activeInvitation = getInvitationByHostId(actor.user.id).find(
         (inv) => inv.status === "SCHEDULED" || inv.status === "IN_PROGRESS",
@@ -292,13 +295,6 @@ export async function handleAccessMock(params: {
       const hasActiveMembership = memberships.some((m) => m.status === "ACTIVE");
       if (!hasActiveMembership) {
         return problem(403, "MEMBERSHIP_REQUIRED", "Se requiere membresía activa", instance, requestId);
-      }
-
-      const existing = [...listAccessEventRecords()].find(
-        (ae) => ae.subjectType === "MEMBER" && ae.subjectId === actor.user.id && ae.exitAt === null,
-      );
-      if (existing) {
-        return problem(409, "ALREADY_INSIDE", "Ya existe un acceso abierto", instance, requestId);
       }
 
       const credential = generateMemberQRCredential(actor.user.id);
