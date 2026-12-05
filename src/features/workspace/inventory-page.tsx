@@ -22,6 +22,54 @@ type HistoryEntry = components["schemas"]["ObjectHistoryEntry"];
 type Tab = "objects" | "categories" | "spaces";
 type DialogKind = "object" | "status" | "history" | "category" | "space";
 
+interface AddressExtraView {
+  tipoComplementoId: string;
+  texto: string;
+}
+
+interface AddressView {
+  id: string;
+  ciudad: string;
+  departamento: string;
+  tipoLinea1Id: string;
+  numero1?: string | null;
+  complemento1Id?: string | null;
+  numero2?: string | null;
+  complemento2Id?: string | null;
+  numero3?: string | null;
+  complemento3Id?: string | null;
+  extras?: { tipoComplementoId: string; texto: string }[];
+}
+
+type SpaceWithAddress = Space & { address?: AddressView | null };
+
+function formatAddress(address: AddressView | null | undefined): string {
+  if (!address) return "";
+  const parts: string[] = [];
+  if (address.tipoLinea1Id) parts.push(address.tipoLinea1Id);
+  if (address.numero1) parts.push(address.numero1);
+  if (address.complemento1Id) parts.push(address.complemento1Id);
+  if (address.numero2) parts.push(address.numero2);
+  if (address.complemento2Id) parts.push(address.complemento2Id);
+  if (address.numero3) parts.push(address.numero3);
+  if (address.complemento3Id) parts.push(address.complemento3Id);
+  const extras = (address.extras ?? []).map((extra) => `${extra.tipoComplementoId} ${extra.texto}`).join(", ");
+  const line = parts.join(" ");
+  return extras ? `${line}, ${extras}` : line;
+}
+
+interface CatalogItem {
+  id: string;
+  codigo: string;
+  descripcion?: string | null;
+}
+
+interface AddressCatalogs {
+  tiposLinea1: CatalogItem[];
+  complementos: CatalogItem[];
+  tiposComplemento: CatalogItem[];
+}
+
 interface InventoryData {
   objects: ObjectItem[];
   categories: Category[];
@@ -47,7 +95,16 @@ interface InventoryForm {
   capacity: string;
   usageMode: "RESERVABLE" | "FREE_ACCESS";
   operationalStatus: "OPERATIONAL" | "MAINTENANCE" | "INACTIVE";
-  locationId: string;
+  ciudad: string;
+  departamento: string;
+  tipoLinea1Id: string;
+  numero1: string;
+  complemento1Id: string;
+  numero2: string;
+  complemento2Id: string;
+  numero3: string;
+  complemento3Id: string;
+  extras: AddressExtraView[];
 }
 
 const EMPTY_FORM: InventoryForm = {
@@ -64,7 +121,16 @@ const EMPTY_FORM: InventoryForm = {
   capacity: "4",
   usageMode: "RESERVABLE",
   operationalStatus: "OPERATIONAL",
-  locationId: "D001",
+  ciudad: "Bogotá",
+  departamento: "Cundinamarca",
+  tipoLinea1Id: "TL01",
+  numero1: "",
+  complemento1Id: "",
+  numero2: "",
+  complemento2Id: "",
+  numero3: "",
+  complemento3Id: "",
+  extras: [],
 };
 
 export function InventoryPage() {
@@ -83,6 +149,7 @@ export function InventoryPage() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyError, setHistoryError] = useState<AuthErrorView | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [catalogs, setCatalogs] = useState<AddressCatalogs | null>(null);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 
@@ -106,6 +173,12 @@ export function InventoryPage() {
       } finally {
         if (active) setIsLoading(false);
       }
+      try {
+        const catalogsRes = await apiClient.get("/address/catalogs", { signal: controller.signal });
+        if (active) setCatalogs(catalogsRes as unknown as AddressCatalogs);
+      } catch {
+        if (active) setCatalogs(null);
+      }
     }
 
     void load();
@@ -117,6 +190,24 @@ export function InventoryPage() {
 
   function field<K extends keyof InventoryForm>(key: K, value: InventoryForm[K]): void {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function setExtra(index: number, key: keyof AddressExtraView, value: string): void {
+    setForm((current) => ({
+      ...current,
+      extras: current.extras.map((extra, i) => (i === index ? { ...extra, [key]: value } : extra)),
+    }));
+  }
+
+  function addExtra(): void {
+    setForm((current) => ({
+      ...current,
+      extras: [...current.extras, { tipoComplementoId: catalogs?.tiposComplemento[0]?.id ?? "TCL01", texto: "" }],
+    }));
+  }
+
+  function removeExtra(index: number): void {
+    setForm((current) => ({ ...current, extras: current.extras.filter((_, i) => i !== index) }));
   }
 
   function openDialog(kind: DialogKind, item?: ObjectItem | Category | Space): void {
@@ -135,14 +226,24 @@ export function InventoryPage() {
       const category = item as Category;
       Object.assign(next, { name: category.name, description: category.description });
     } else if (kind === "space" && item) {
-      const space = item as Space;
+      const space = item as SpaceWithAddress;
+      const address = space.address;
       Object.assign(next, {
         name: space.name,
         typeId: space.type === "MEETING_ROOM" ? "TE01" : "TE02",
         capacity: String(space.capacity),
         usageMode: space.usageMode,
         operationalStatus: space.operationalStatus,
-        locationId: space.locationId,
+        ciudad: address?.ciudad ?? next.ciudad,
+        departamento: address?.departamento ?? next.departamento,
+        tipoLinea1Id: address?.tipoLinea1Id ?? next.tipoLinea1Id,
+        numero1: address?.numero1 ?? "",
+        complemento1Id: address?.complemento1Id ?? "",
+        numero2: address?.numero2 ?? "",
+        complemento2Id: address?.complemento2Id ?? "",
+        numero3: address?.numero3 ?? "",
+        complemento3Id: address?.complemento3Id ?? "",
+        extras: (address?.extras ?? []).map((extra) => ({ tipoComplementoId: extra.tipoComplementoId, texto: extra.texto })),
       });
     } else if (kind === "object" && data?.categories[0]) {
       next.categoryId = data.categories[0].id;
@@ -212,26 +313,35 @@ export function InventoryPage() {
           await apiClient.post("/categories", { body, idempotencyOperation: `create-category:${form.name}` });
         }
       } else if (dialog.kind === "space") {
+        const address = {
+          ciudad: form.ciudad,
+          departamento: form.departamento,
+          tipoLinea1Id: form.tipoLinea1Id,
+          numero1: form.numero1 || null,
+          complemento1Id: form.complemento1Id || null,
+          numero2: form.numero2 || null,
+          complemento2Id: form.complemento2Id || null,
+          numero3: form.numero3 || null,
+          complemento3Id: form.complemento3Id || null,
+          extras: form.extras
+            .filter((extra) => extra.texto.trim().length > 0)
+            .map((extra) => ({ tipoComplementoId: extra.tipoComplementoId, texto: extra.texto.trim() })),
+        };
         const body = {
           name: form.name,
           typeId: form.typeId,
           capacity: Number(form.capacity),
           usageMode: form.usageMode,
-          locationId: form.locationId,
+          operationalStatus: form.operationalStatus,
+          address,
         };
         if (dialog.item) {
           await apiClient.patch("/spaces/{spaceId}", {
             params: { spaceId: (dialog.item as Space).id },
-            body: {
-              name: body.name,
-              typeId: body.typeId,
-              capacity: body.capacity,
-              usageMode: body.usageMode,
-              operationalStatus: form.operationalStatus,
-            },
+            body,
           });
         } else {
-          await apiClient.post("/spaces", { body, idempotencyOperation: `create-space:${form.name}` });
+          await apiClient.post("/spaces", { body, idempotencyOperation: `create-space:${form.name}:${Date.now()}` });
         }
       }
       toast.success(dialog.item ? "Cambios guardados" : "Registro creado");
@@ -355,6 +465,7 @@ export function InventoryPage() {
               <li key={space.id} className="rounded-md border border-cud-border p-4">
                 <div className="flex items-start justify-between gap-3"><div><p className="font-medium text-cud-text">{space.name}</p><p className="mt-1 font-mono text-xs text-cud-text-muted">{space.id} · {getWorkspaceEnumLabel(space.type)} · {space.capacity} personas</p></div><StatusBadge tone={space.operationalStatus === "OPERATIONAL" ? "success" : "warning"} label={getWorkspaceEnumLabel(space.operationalStatus)} /></div>
                 <p className="mt-2 text-sm text-cud-text-muted">{space.usageMode}</p>
+                <p className="mt-1 font-mono text-xs text-cud-text-muted">{formatAddress((space as SpaceWithAddress).address)}</p>
                 {isGlobalAdmin ? <Button size="sm" variant="ghost" className="mt-3" onClick={() => openDialog("space", space)}>Editar</Button> : null}
               </li>
             ))}
@@ -408,7 +519,56 @@ export function InventoryPage() {
                 <Input label="Tipo de espacio" as="select" value={form.typeId} onChange={(event) => field("typeId", event.target.value)}><option value="TE01">Sala de juntas</option><option value="TE02">Coworking</option></Input>
                 <Input label="Capacidad" type="number" min={1} value={form.capacity} onChange={(event) => field("capacity", event.target.value)} required />
                 <Input label="Modalidad" as="select" value={form.usageMode} onChange={(event) => field("usageMode", event.target.value as InventoryForm["usageMode"])}><option value="RESERVABLE">Reservable</option><option value="FREE_ACCESS">Uso libre</option></Input>
-                <Input label="Ubicación" value={form.locationId} onChange={(event) => field("locationId", event.target.value)} required />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Ciudad" value={form.ciudad} onChange={(event) => field("ciudad", event.target.value)} required />
+                  <Input label="Departamento" value={form.departamento} onChange={(event) => field("departamento", event.target.value)} required />
+                </div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-cud-text-muted">Dirección · línea principal</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Tipo de vía" as="select" value={form.tipoLinea1Id} onChange={(event) => field("tipoLinea1Id", event.target.value)} required>
+                    {(catalogs?.tiposLinea1 ?? [{ id: form.tipoLinea1Id, codigo: form.tipoLinea1Id }]).map((item) => (
+                      <option key={item.id} value={item.id}>{item.descripcion ?? item.codigo}</option>
+                    ))}
+                  </Input>
+                  <Input label="Número 1" value={form.numero1} onChange={(event) => field("numero1", event.target.value)} placeholder="77B" />
+                  <Input label="Complemento 1" as="select" value={form.complemento1Id} onChange={(event) => field("complemento1Id", event.target.value)}>
+                    <option value="">(sin complemento)</option>
+                    {(catalogs?.complementos ?? []).map((item) => (
+                      <option key={item.id} value={item.id}>{item.descripcion ?? item.codigo}</option>
+                    ))}
+                  </Input>
+                  <Input label="Número 2" value={form.numero2} onChange={(event) => field("numero2", event.target.value)} placeholder="116" />
+                  <Input label="Complemento 2" as="select" value={form.complemento2Id} onChange={(event) => field("complemento2Id", event.target.value)}>
+                    <option value="">(sin complemento)</option>
+                    {(catalogs?.complementos ?? []).map((item) => (
+                      <option key={item.id} value={item.id}>{item.descripcion ?? item.codigo}</option>
+                    ))}
+                  </Input>
+                  <Input label="Número 3" value={form.numero3} onChange={(event) => field("numero3", event.target.value)} placeholder="82" />
+                  <Input label="Complemento 3" as="select" value={form.complemento3Id} onChange={(event) => field("complemento3Id", event.target.value)}>
+                    <option value="">(sin complemento)</option>
+                    {(catalogs?.complementos ?? []).map((item) => (
+                      <option key={item.id} value={item.id}>{item.descripcion ?? item.codigo}</option>
+                    ))}
+                  </Input>
+                </div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-cud-text-muted">Datos adicionales · opcionales</p>
+                {form.extras.map((extra, index) => (
+                  <div key={index} className="flex flex-col gap-3 rounded-md border border-cud-border p-3 sm:flex-row sm:items-end">
+                    <div className="flex-1">
+                      <Input label={`Tipo de dato ${index + 1}`} as="select" value={extra.tipoComplementoId} onChange={(event) => setExtra(index, "tipoComplementoId", event.target.value)}>
+                        {(catalogs?.tiposComplemento ?? [{ id: extra.tipoComplementoId, codigo: extra.tipoComplementoId }]).map((item) => (
+                          <option key={item.id} value={item.id}>{item.descripcion ?? item.codigo}</option>
+                        ))}
+                      </Input>
+                    </div>
+                    <div className="flex-1">
+                      <Input label={`Valor ${index + 1}`} value={extra.texto} onChange={(event) => setExtra(index, "texto", event.target.value)} placeholder="Portal de Granada 3" />
+                    </div>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeExtra(index)}>Quitar</Button>
+                  </div>
+                ))}
+                <Button type="button" variant="secondary" size="sm" onClick={addExtra}>Añadir dato adicional</Button>
                 {dialog.item ? <Input label="Estado operativo" as="select" value={form.operationalStatus} onChange={(event) => field("operationalStatus", event.target.value as InventoryForm["operationalStatus"])}><option value="OPERATIONAL">Operativo</option><option value="MAINTENANCE">Mantenimiento</option><option value="INACTIVE">Inactivo</option></Input> : null}
               </>
             ) : null}

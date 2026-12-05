@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Card } from "@/components/ui/card";
 import { MorphingDialog } from "@/features/workspace/morphing-dialog";
 import { apiClient } from "@/lib/api/client";
+import { toAuthErrorView } from "@/features/auth/errors";
 import { toast } from "sonner";
 
 type InvitationStatus = "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "EXPIRED" | "CANCELLED";
@@ -126,29 +127,58 @@ export function InvitationsPage() {
     void load();
   }, [fetchSpaces]);
 
+  const finishCreate = (res: { guestPassToken: string; guestPassPath: string }) => {
+    toast.success("Invitación creada");
+    setShowCreateDialog(false);
+    setFormData({
+      guest: { documentNumber: "", firstName: "", lastName: "", email: "", phone: "" },
+      spaceId: "",
+      purpose: "",
+      validForMinutes: 120,
+    });
+    setGuestPassToken(res.guestPassToken);
+    const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+    setGuestPassLink(`${baseUrl}${res.guestPassPath}#${res.guestPassToken}`);
+    setShowGuestPassDialog(true);
+    fetchInvitations();
+  };
+
+  const postInvitation = () =>
+    apiClient.post("/invitations", {
+      body: formData,
+      idempotencyOperation: `createInvitation:${Date.now()}`,
+    });
+
   const handleCreateInvitation = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreating(true);
     try {
-      const res = await apiClient.post("/invitations", {
-        body: formData,
-        idempotencyOperation: "createInvitation",
-      });
-      toast.success("Invitación creada");
-      setShowCreateDialog(false);
-      setFormData({
-        guest: { documentNumber: "", firstName: "", lastName: "", email: "", phone: "" },
-        spaceId: "",
-        purpose: "",
-        validForMinutes: 120,
-      });
-      setGuestPassToken(res.guestPassToken);
-      const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-      setGuestPassLink(`${baseUrl}${res.guestPassPath}#${res.guestPassToken}`);
-      setShowGuestPassDialog(true);
-      fetchInvitations();
-    } catch {
-      toast.error("No se pudo crear la invitación");
+      const res = await postInvitation();
+      finishCreate(res);
+    } catch (caught) {
+      const err = toAuthErrorView(caught);
+      if (err.code === "OPEN_INVITATION_EXISTS") {
+        const open = invitations.filter((invitation) => invitation.status === "IN_PROGRESS" || invitation.status === "SCHEDULED");
+        const label = open.map((invitation) => `${invitation.guest.firstName} ${invitation.guest.lastName}`).join(", ");
+        if (!confirm(`Ya tenés invitaciones abiertas (${label || "la actual"}). ¿Cancelarlas y crear la nueva?`)) {
+          setCreating(false);
+          return;
+        }
+        try {
+          for (const invitation of open) {
+            await apiClient.post("/invitations/{invitationId}/cancel", {
+              params: { invitationId: invitation.id },
+              body: { reason: "Reemplazada por una nueva invitación" },
+            });
+          }
+          const res = await postInvitation();
+          finishCreate(res);
+        } catch (retryCaught) {
+          toast.error(toAuthErrorView(retryCaught).description);
+        }
+      } else {
+        toast.error(err.description);
+      }
     } finally {
       setCreating(false);
     }

@@ -130,8 +130,8 @@ export async function handleInventoryMock(params: {
       const body = await parseBody(request);
       const payload = body as unknown as components["schemas"]["CreateSpaceRequest"];
       const type = SPACE_TYPE_BY_ID[payload.typeId];
-      if (!payload.name?.trim() || !type || !payload.locationId || !["RESERVABLE", "FREE_ACCESS"].includes(payload.usageMode) || !Number.isInteger(payload.capacity) || payload.capacity < 1) {
-        return problem(422, "VALIDATION_ERROR", "Nombre, tipo, capacidad, modalidad y ubicación deben ser válidos", instance, requestId);
+      if (!payload.name?.trim() || !type || !payload.address?.ciudad || !payload.address?.tipoLinea1Id || !["RESERVABLE", "FREE_ACCESS"].includes(payload.usageMode) || !Number.isInteger(payload.capacity) || payload.capacity < 1) {
+        return problem(422, "VALIDATION_ERROR", "Nombre, tipo, capacidad, modalidad y dirección deben ser válidos", instance, requestId);
       }
       const result = await runMockIdempotent({
         actorId: actor.user.id,
@@ -146,7 +146,8 @@ export async function handleInventoryMock(params: {
           capacity: payload.capacity,
           usageMode: payload.usageMode,
           operationalStatus: "OPERATIONAL",
-          locationId: payload.locationId,
+          locationId: "D-MOCK",
+          address: { id: "D-MOCK", ...payload.address } as unknown as components["schemas"]["Address"],
         }),
       });
       return jsonNoStore(result.body, result.status, requestId, result.replay ? { "Idempotent-Replay": "true" } : {});
@@ -177,6 +178,7 @@ export async function handleInventoryMock(params: {
         usageMode: payload.usageMode ?? current.usageMode,
         operationalStatus: payload.operationalStatus ?? current.operationalStatus,
         locationId: current.locationId,
+        address: payload.address === undefined ? current.address : (payload.address ? ({ id: current.locationId, ...payload.address } as unknown as components["schemas"]["Address"]) : null),
       });
       return jsonNoStore(space, 200, requestId);
     }
