@@ -8,7 +8,7 @@ const METHODS_BY_PATH = {
   "/users/{userId}/password-reset": ["POST"], "/groups": ["GET", "POST"], "/groups/{groupId}": ["GET", "PATCH"], "/groups/{groupId}/administrators": ["GET"],
   "/groups/{groupId}/memberships": ["GET", "POST"], "/groups/{groupId}/memberships/{userId}": ["GET", "PATCH"],
   "/groups/{groupId}/memberships/{userId}/history": ["GET"], "/groups/{groupId}/objects": ["POST"], "/groups/{groupId}/reports/external-loans": ["GET"],
-  "/spaces": ["GET", "POST"], "/spaces/{spaceId}": ["GET", "PATCH"], "/spaces/availability": ["GET"], "/reservations": ["GET", "POST"],
+  "/spaces": ["GET", "POST"], "/spaces/{spaceId}": ["GET", "PATCH"], "/spaces/availability": ["GET"], "/address/catalogs": ["GET"], "/reservations": ["GET", "POST"],
   "/reservations/{reservationId}": ["GET"], "/reservations/{reservationId}/review": ["POST"], "/reservations/{reservationId}/cancel": ["POST"],
   "/categories": ["GET", "POST"], "/categories/{categoryId}": ["PATCH"], "/objects": ["GET"], "/objects/{objectId}": ["GET", "PATCH"],
   "/objects/{objectId}/status": ["POST"], "/objects/{objectId}/history": ["GET"], "/loans": ["GET", "POST"], "/loans/{loanId}": ["GET"],

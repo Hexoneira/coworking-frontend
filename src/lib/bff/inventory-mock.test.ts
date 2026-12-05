@@ -556,7 +556,7 @@ describe("spaces", () => {
       typeId: "TE01",
       capacity: 6,
       usageMode: "RESERVABLE",
-      locationId: "D002",
+      address: { ciudad: "Bogotá", departamento: "Cundinamarca", tipoLinea1Id: "TL01", numero1: "45" },
     };
     const first = await handleInventoryMock({
       request: inventoryRequest("/spaces", "POST", {}, admin, payload, {}, "idem_space_001"),
@@ -584,7 +584,7 @@ describe("spaces", () => {
         typeId: "TE01",
         capacity: 4,
         usageMode: "RESERVABLE",
-        locationId: "D001",
+        address: { ciudad: "Bogotá", departamento: "Cundinamarca", tipoLinea1Id: "TL01", numero1: "45" },
       }, {}, "idem_space_forbidden"),
       route: { path: "/spaces", method: "POST", params: {} },
       requestId: "req_space_forbidden",

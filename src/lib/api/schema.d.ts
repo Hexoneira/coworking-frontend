@@ -402,6 +402,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/address/catalogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogos de direcciones (tipos de vía, complementos, tipos de dato extra) */
+        get: operations["getAddressCatalogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/spaces": {
         parameters: {
             query?: never;
@@ -1243,6 +1260,56 @@ export interface components {
             operationalStatus: components["schemas"]["OperationalStatus"];
             /** @example D001 */
             locationId: string;
+            address?: components["schemas"]["Address"] | null;
+        };
+        AddressExtra: {
+            orden: number;
+            tipoComplementoId: string;
+            tipoCodigo: string;
+            texto: string;
+        };
+        Address: {
+            id: string;
+            ciudad: string;
+            departamento: string;
+            tipoLinea1Id: string;
+            tipoLinea1Codigo: string;
+            numero1?: string | null;
+            complemento1Id?: string | null;
+            complemento1Codigo?: string | null;
+            numero2?: string | null;
+            complemento2Id?: string | null;
+            complemento2Codigo?: string | null;
+            numero3?: string | null;
+            complemento3Id?: string | null;
+            complemento3Codigo?: string | null;
+            extras?: components["schemas"]["AddressExtra"][];
+        };
+        AddressExtraInput: {
+            tipoComplementoId: string;
+            texto: string;
+        };
+        AddressInput: {
+            ciudad: string;
+            departamento: string;
+            tipoLinea1Id: string;
+            numero1?: string | null;
+            complemento1Id?: string | null;
+            numero2?: string | null;
+            complemento2Id?: string | null;
+            numero3?: string | null;
+            complemento3Id?: string | null;
+            extras?: components["schemas"]["AddressExtraInput"][];
+        };
+        CatalogItem: {
+            id: string;
+            codigo: string;
+            descripcion?: string | null;
+        };
+        AddressCatalogs: {
+            tiposLinea1: components["schemas"]["CatalogItem"][];
+            complementos: components["schemas"]["CatalogItem"][];
+            tiposComplemento: components["schemas"]["CatalogItem"][];
         };
         /** @enum {string} */
         SpaceType: "MEETING_ROOM" | "COWORKING";
@@ -1670,8 +1737,8 @@ export interface components {
             /** @example 8 */
             capacity: number;
             usageMode: components["schemas"]["UsageMode"];
-            /** @example D001 */
-            locationId: string;
+            operationalStatus?: components["schemas"]["OperationalStatus"];
+            address: components["schemas"]["AddressInput"];
         };
         UpdateSpaceRequest: {
             name?: string;
@@ -1679,6 +1746,7 @@ export interface components {
             capacity?: number;
             usageMode?: components["schemas"]["UsageMode"];
             operationalStatus?: components["schemas"]["OperationalStatus"];
+            address?: components["schemas"]["AddressInput"] | null;
         };
         CreateReservationRequest: {
             /** @example ESP01 */
@@ -3755,6 +3823,19 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAddressCatalogs: {
+        responses: {
+            /** @description Catálogos de direcciones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressCatalogs"];
                 };
             };
         };

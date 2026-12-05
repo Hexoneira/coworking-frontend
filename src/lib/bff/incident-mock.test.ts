@@ -21,6 +21,8 @@ afterEach(() => {
   delete process.env.MOCK_NO_MEMBERSHIP_PASSWORD;
 });
 
+const futureSanction = (): string => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
 describe("incident lifecycle", () => {
   it("crea incidente en UNDER_REVIEW y lista con filtros", async () => {
     const member = await login("20232020172", "clave-temporal-segura");
@@ -100,6 +102,7 @@ describe("incident lifecycle", () => {
   it("activa amonestación con sanctionEndsAt futuro (solo admin global)", async () => {
     const member = await login("20232020172", "clave-temporal-segura");
     const admin = await login("1000000001", "temporal-admin-2026");
+    const sanction = futureSanction();
 
     const created = await createTestIncident(member, {
       type: "DAMAGE",
@@ -111,19 +114,19 @@ describe("incident lifecycle", () => {
     expect(incident.status).toBe("UNDER_REVIEW");
 
     const forbidden = await transitionTestIncident({ path: "/incidents/{incidentId}/activate", incidentId: incident.id, session: member, body: {
-      sanctionEndsAt: "2026-12-04T14:30:00Z",
+      sanctionEndsAt: sanction,
       notes: "Responsabilidad verificada",
     } });
     expect(forbidden.status).toBe(403);
 
     const activated = await transitionTestIncident({ path: "/incidents/{incidentId}/activate", incidentId: incident.id, session: admin, body: {
-      sanctionEndsAt: "2026-12-04T14:30:00Z",
+      sanctionEndsAt: sanction,
       notes: "Responsabilidad verificada con el registro de devolución",
     } });
     expect(activated.status).toBe(200);
     const activeIncident = (await activated.json()) as { status: string; sanctionEndsAt: string };
     expect(activeIncident.status).toBe("ACTIVE");
-    expect(activeIncident.sanctionEndsAt).toBe("2026-12-04T14:30:00Z");
+    expect(activeIncident.sanctionEndsAt).toBe(sanction);
   });
 
   it("rechaza activar con sanctionEndsAt pasado", async () => {
@@ -157,7 +160,7 @@ describe("incident lifecycle", () => {
     const incident = created;
 
     await transitionTestIncident({ path: "/incidents/{incidentId}/activate", incidentId: incident.id, session: admin, body: {
-      sanctionEndsAt: "2026-12-04T14:30:00Z",
+      sanctionEndsAt: futureSanction(),
       notes: "Activación",
     } });
 
@@ -185,7 +188,7 @@ describe("incident lifecycle", () => {
     const incident = created;
 
     await transitionTestIncident({ path: "/incidents/{incidentId}/activate", incidentId: incident.id, session: admin, body: {
-      sanctionEndsAt: "2026-12-04T14:30:00Z",
+      sanctionEndsAt: futureSanction(),
       notes: "Activación",
     } });
 
@@ -237,7 +240,7 @@ describe("incident lifecycle", () => {
     const incident = created;
 
     await transitionTestIncident({ path: "/incidents/{incidentId}/activate", incidentId: incident.id, session: admin, body: {
-      sanctionEndsAt: "2026-12-04T14:30:00Z",
+      sanctionEndsAt: futureSanction(),
       notes: "Primera activación",
     } });
 
@@ -341,7 +344,7 @@ describe("incident lifecycle", () => {
     const activateKey = "idem_activate_123";
     const firstActivate = await handleIncidentMock({
       request: incidentRequest("/incidents/{incidentId}/activate", "POST", { incidentId: incident.id }, admin, {
-        sanctionEndsAt: "2026-12-04T14:30:00Z",
+        sanctionEndsAt: futureSanction(),
         notes: "Activar",
       }, undefined, activateKey),
       route: { path: "/incidents/{incidentId}/activate", method: "POST", params: { incidentId: incident.id } },
@@ -352,7 +355,7 @@ describe("incident lifecycle", () => {
 
     const replayActivate = await handleIncidentMock({
       request: incidentRequest("/incidents/{incidentId}/activate", "POST", { incidentId: incident.id }, admin, {
-        sanctionEndsAt: "2026-12-04T14:30:00Z",
+        sanctionEndsAt: futureSanction(),
         notes: "Activar",
       }, undefined, activateKey),
       route: { path: "/incidents/{incidentId}/activate", method: "POST", params: { incidentId: incident.id } },
@@ -446,7 +449,7 @@ describe("incident lifecycle", () => {
     const incident = created;
 
     await transitionTestIncident({ path: "/incidents/{incidentId}/activate", incidentId: incident.id, session: admin, body: {
-      sanctionEndsAt: "2026-12-04T14:30:00Z",
+      sanctionEndsAt: futureSanction(),
       notes: "Activar para bloqueo",
     } });
 
@@ -466,7 +469,7 @@ describe("incident lifecycle", () => {
 
     await handleIncidentMock({
       request: incidentRequest("/incidents/{incidentId}/activate", "POST", { incidentId: noautIncident.id }, admin, {
-        sanctionEndsAt: "2026-12-04T14:30:00Z",
+        sanctionEndsAt: futureSanction(),
         notes: "NOAUT activar",
       }),
       route: { path: "/incidents/{incidentId}/activate", method: "POST", params: { incidentId: noautIncident.id } },
@@ -514,7 +517,7 @@ describe("incident lifecycle", () => {
     expect(incident.status).toBe("UNDER_REVIEW");
 
     const activated = await transitionTestIncident({ path: "/incidents/{incidentId}/activate", incidentId: incident.id, session: admin, body: {
-      sanctionEndsAt: "2026-12-04T14:30:00Z",
+      sanctionEndsAt: futureSanction(),
       notes: "Activado desde devolución",
     } });
     expect(activated.status).toBe(200);
